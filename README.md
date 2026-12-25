@@ -99,7 +99,35 @@ Siga estos pasos para configurar y ejecutar el proyecto en su máquina local:
 
 3.  **Configurar variables de entorno**:
 
-   Debe crear un archivo `.env` en la carpeta `solicitudes` y agregar sus credenciales de correo electrónico para las notificaciones:
+   Debe crear un archivo `.env` en la carpeta principal del proyecto (donde está `manage.py`) con la clave de Django y la dirección de su base de datos PostgreSQL:
+
+   ```
+
+   SECRET_KEY=una_clave_larga_y_aleatoria
+
+   DATABASE_URL=postgres://usuario:contraseña@localhost:5432/nombre_de_la_base
+
+   ```
+
+   Para generar una clave nueva:
+
+   ```bash
+
+   python -c "import secrets; print(secrets.token_urlsafe(50))"
+
+   ```
+
+   Si va a usar la cámara ESP32-CAM, cree también `sketch_dec18a/arduino_secrets.h` con los datos de su red wifi:
+
+   ```cpp
+
+   #define SECRET_SSID "nombre_de_su_red"
+
+   #define SECRET_PASS "contraseña_de_su_red"
+
+   ```
+
+   También debe crear otro archivo `.env` en la carpeta `solicitudes` y agregar sus credenciales de correo electrónico para las notificaciones:
 
    ```
 
@@ -115,7 +143,7 @@ Siga estos pasos para configurar y ejecutar el proyecto en su máquina local:
 
 4.  **Configurar la base de datos**:
 
-   El proyecto utiliza PostgreSQL. Configure su base de datos y actualice el archivo `settings.py` con sus credenciales.
+   El proyecto utiliza PostgreSQL. Cree una base de datos vacía y ponga su dirección en `DATABASE_URL`, dentro del archivo `.env` del paso anterior.
 
 
 

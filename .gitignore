@@ -22,3 +22,6 @@ db.sqlite3
 
 # Archivos subidos por los usuarios
 /media/
+
+# Claves privadas: nunca subir a GitHub
+arduino_secrets.h

@@ -8,6 +8,8 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <ArduinoJson.hpp>
+// Trae el nombre y la clave del wifi desde un archivo aparte que NO se sube a GitHub
+#include "arduino_secrets.h"
 /* ======================================== */
 
 /* ======================================== Select camera model */
@@ -80,8 +82,8 @@ const long interval = 1000;
 /* ======================================== */
 
 /* ======================================== Replace with your network credentials */
-const char* ssid = "CLAVE_RETIRADA";
-const char* password = "CLAVE_RETIRADA";
+const char* ssid = SECRET_SSID;
+const char* password = SECRET_PASS;
 /* ======================================== */
 
 /* ======================================== */

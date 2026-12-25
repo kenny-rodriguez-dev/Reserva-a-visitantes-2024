@@ -25,3 +25,6 @@ db.sqlite3
 
 # Claves privadas: nunca subir a GitHub
 arduino_secrets.h
+
+# Entorno virtual de Python que usa este proyecto
+vis/

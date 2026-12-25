@@ -18,7 +18,7 @@ class VisitanteAdmin(admin.ModelAdmin):
     list_display = ('id', 'estado')
 
 class UsuarioAdmin(admin.ModelAdmin):
-    list_display = ('id','username','password','estado' )
+    list_display = ('id', 'username', 'estado')
 
 class HorarioAdmin(admin.ModelAdmin):
     list_display = ('id', 'HorarioInicio', 'HorarioFin', 'estado')

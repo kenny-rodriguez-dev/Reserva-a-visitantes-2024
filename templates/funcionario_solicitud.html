@@ -46,7 +46,7 @@
                             <tr>
                                 <td class="text-center pt-1 align-middle">{{forloop.counter}}</td>
                                 <td class="text-center align-middle">
-                                    <img src="../media/{{s.id_visitante.id_persona.avatar}}" class="img-circle " style="max-width: 40px;">
+                                    <img src="{{s.id_visitante.id_persona.foto_url}}" class="img-circle " style="max-width: 40px;">
                                 </td>
                                 <td class="pt-1 align-middle">{{s.id_visitante.id_persona.nombres|title}} {{s.id_visitante.id_persona.apellidos|title}}</td>
                                 <td class="pt-1 align-middle">{{s.motivo|title}}</td>
@@ -126,7 +126,7 @@
         buttonContainer.find('button').css('margin-right',);
 
         const select = document.getElementById("horario");
-        select.addEventListener("mousedown", function(event) {
+        if (select) select.addEventListener("mousedown", function(event) {
             event.preventDefault();
             
             const select = this;

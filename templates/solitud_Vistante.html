@@ -38,7 +38,8 @@
                                 <th class="text-center">Fecha de registro</th>
                                 <th class="text-center">Fecha reservada</th>
                                 <th>Horario</th>
-                                <th>Estado</th>                          
+                                <th>Estado</th>
+                                <th class="text-center">Código QR</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -46,7 +47,7 @@
                             <tr>
                                 <td class="text-center pt-3 align-middle">{{forloop.counter}}</td>
                                 <td class="text-center align-middle">
-                                    <img src="../media/{{s.id_funcionario.id_persona.avatar}}" class="img-circle " style="max-width: 40px;">
+                                    <img src="{{s.id_funcionario.id_persona.foto_url}}" class="img-circle " style="max-width: 40px;">
                                 </td>
                                 <td class="pt-1 align-middle ">{{s.id_funcionario.id_persona.nombres|title}} {{s.id_funcionario.id_persona.apellidos|title}}</td>
                                 <td class="pt-1 align-middle ">{{s.motivo|title}}</td>
@@ -65,7 +66,14 @@
                                     {% else %}
                                         <span class="badge bg-info">{{s.estado_solicitud|title}}</span>
                                     {%endif%}
-                                </td>                          
+                                </td>
+                                <td class="pt-1 align-middle text-center">
+                                    {% if s.estado_solicitud == 'aprobado' %}
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="verQr('{% url 'codigo_qr' s.id %}', '{{ s.codigo_qr }}')">Ver QR</button>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% endfor %}               
                         </tbody>
@@ -81,6 +89,18 @@
 
 {% block datatables %}
 <script>
+    // Muestra el código QR de la visita para presentarlo en la entrada
+    function verQr(imagen, codigo) {
+        Swal.fire({
+            title: 'Presenta este código en la entrada',
+            html: '<small>Código: <b>' + codigo + '</b></small>',
+            imageUrl: imagen,
+            imageWidth: 260,
+            imageHeight: 260,
+            imageAlt: 'Código QR de la visita',
+            confirmButtonText: 'Cerrar'
+        });
+    }
 
     $(function () {
         // Configuración de DataTable
@@ -114,7 +134,7 @@
         buttonContainer.find('button').css('margin-right',);
 
         const select = document.getElementById("horario");
-        select.addEventListener("mousedown", function(event) {
+        if (select) select.addEventListener("mousedown", function(event) {
             event.preventDefault();
             
             const select = this;

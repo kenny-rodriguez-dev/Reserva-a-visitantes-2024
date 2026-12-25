@@ -88,8 +88,7 @@
                                             <label for="exampleInputFile">Imagen</label>
                                             <div class="input-group">
                                                 <div class="custom-file">
-                                                    <input class="form-control" type="file" name='avatar' id='avatar'
-                                                        required>
+                                                    <input class="form-control" type="file" name='avatar' id='avatar' accept="image/*">
                                                     <label class="custom-file-label" for="avatar">Seleccionar archivo</label>
                                                 </div>
                                             </div>
@@ -162,7 +161,7 @@
                             <tr>
                                 <td class="text-center pt-3 align-middle">{{forloop.counter}}</td>
                                 <td class="text-center align-middle">
-                                    <img src="../media/{{f.id_persona.avatar}}" class="img-circle " style="max-width: 40px;">
+                                    <img src="{{f.id_persona.foto_url}}" class="img-circle " style="max-width: 40px;">
                                 </td>
                                 <td class="pt-3 align-middle">{{f.id_persona.nombres|title}} {{f.id_persona.apellidos|title}}</td>
                                 <td class="pt-3 align-middle">{{f.id_cargo.nombre|title}}</td>

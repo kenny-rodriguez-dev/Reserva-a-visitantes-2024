@@ -27,6 +27,10 @@
     <div class="card-body">
       <p class="login-box-msg">Inicia sesión y agenda tu visita</p>
 
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger text-sm">El email o la contraseña no son correctos.</div>
+      {% endif %}
+
       <form action="." method="post">{% csrf_token %}
         <!-- <div class="input-group mb-3">
           <input type="text class="form-control" placeholder="Email">
@@ -57,6 +61,24 @@
       <div class="text-center">
         <a class="small" href="{% url 'visitante' %}">¿No tienes una cuenta? Regístrate</a>
       </div>
+      {% if modo_demo %}
+      <!-- Cuentas de prueba: al tocar un botón se llenan los campos -->
+      <div class="border-top mt-3 pt-3 text-center">
+        <p class="small text-muted mb-2">Demo: elige una cuenta de prueba y presiona Ingresar</p>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-1 cuenta-demo" data-email="visitante@reserva.test">Visitante</button>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-1 cuenta-demo" data-email="funcionario@reserva.test">Funcionario</button>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-1 cuenta-demo" data-email="guardia@reserva.test">Guardia</button>
+        <button type="button" class="btn btn-sm btn-outline-primary mb-1 cuenta-demo" data-email="admin@reserva.test">Administrador</button>
+      </div>
+      <script>
+        document.querySelectorAll('.cuenta-demo').forEach(function (boton) {
+          boton.addEventListener('click', function () {
+            document.getElementById('id_username').value = boton.dataset.email;
+            document.getElementById('id_password').value = 'Demo2026!';
+          });
+        });
+      </script>
+      {% endif %}
 
       <!-- <div class="social-auth-links text-center mt-2 mb-3">
         <a href="#" class="btn btn-block btn-primary">

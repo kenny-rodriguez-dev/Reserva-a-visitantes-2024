@@ -184,7 +184,7 @@
                                         <select id="visitante" name="visitante" class="form-control select2" size="3" required>
                                             <option value="" readonly disabled selected>-- Seleccione un Visitante --</option>
                                             {% for v in listaVisitantes %}
-                                            <option value="{{ v.id_persona.email}}">
+                                            <option value="{{ v.id }}">
                                                 {{ v.id_persona.nombres|title }} {{ v.id_persona.apellidos|title }}
                                             </option>
                                             {% endfor %}
@@ -555,6 +555,9 @@
         // Actualiza el valor del input #horario con la información del horario seleccionado
         let horarioSeleccionado = horaInicio + " a " + horaFin;
         $("#horario").val(horarioSeleccionado);
+        // Pinta de azul el turno elegido
+        $(".time-btn").removeClass("btn-primary").addClass("btn-secondary");
+        $(this).removeClass("btn-secondary").addClass("btn-primary");
     });
     
     // Maneja el clic en el botón "anterior" para navegar al mes anterior

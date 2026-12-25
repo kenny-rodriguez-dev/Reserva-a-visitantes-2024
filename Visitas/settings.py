@@ -30,10 +30,27 @@ env = environ.Env()
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Muestra los errores con detalle. Solo se enciende en la computadora, con DEBUG=True en el .env
+DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = ['*']
+# Modo demo: carga datos inventados y los reinicia cada vez que arranca el servidor
+MODO_DEMO = env.bool('MODO_DEMO', default=False)
+
+# Dirección de la cámara ESP32-CAM en la red local (opcional), por ejemplo http://192.168.1.18
+ESCANER_URL = env('ESCANER_URL', default='')
+
+# Direcciones desde las que se puede abrir la aplicación
+ALLOWED_HOSTS = ['*'] if DEBUG else env.list('ALLOWED_HOSTS', default=['127.0.0.1', 'localhost'])
+
+# Render entrega su dirección en esta variable, así no hay que escribirla a mano
+RENDER_EXTERNAL_HOSTNAME = env('RENDER_EXTERNAL_HOSTNAME', default='')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS = [f'https://{RENDER_EXTERNAL_HOSTNAME}']
+    # Render recibe la visita por https y la pasa por dentro; esto le avisa a Django que era segura
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -72,6 +89,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'solicitudes.contexto.modo_demo',
             ],
         },
     },
@@ -84,8 +102,10 @@ WSGI_APPLICATION = 'Visitas.wsgi.application'
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
 DATABASES = {
+    # Lee la dirección de la base de datos de la variable DATABASE_URL
     'default': dj_database_url.config(
-        default=os.environ.get('DATABASE_URL')
+        conn_max_age=600,           # Reutiliza la conexión para que las páginas carguen más rápido
+        conn_health_checks=True,    # Si la conexión se cortó, abre otra en vez de mostrar un error
     )
 }
 
@@ -129,11 +149,10 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "Visitas/static"),
-    os.path.join(BASE_DIR, "solicitudes/static"),
 ]
 
 # Para servir archivos estáticos desde Whitenoise
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 # Para subir archivos importando os
 MEDIA_URL='/media/'

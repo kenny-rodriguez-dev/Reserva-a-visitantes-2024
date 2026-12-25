@@ -147,7 +147,7 @@
                         {% if request.user.groups.all.0.name == "GUARDIA" or user.is_superuser %}
                         <!-- Contenido solo para el grupo GUARDIA Y ADMINISTRADOR-->
                         <li class="nav-item">
-                            <a href="http://192.168.1.18" class="nav-link">
+                            <a href="{% url 'escaner' %}" class="nav-link">
                                 <i class="nav-icon fas fa-expand"></i>
                                 <p>Escáner</p>
                             </a>

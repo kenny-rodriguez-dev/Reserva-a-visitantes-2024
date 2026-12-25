@@ -1,0 +1,58 @@
+{% extends "base_admin.html" %}
+{% load static %}
+{% block title %}Escáner{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <section class="content-header">
+        <div class="container-fluid">
+            <h1>Registrar entrada</h1>
+        </div>
+    </section>
+
+    <section class="content">
+        <div class="container-fluid">
+            <div class="card" style="max-width: 560px;">
+                <div class="card-body">
+                    <p>Escribe el código que aparece debajo del QR del visitante.</p>
+                    <form id="formCodigo">
+                        <div class="form-group">
+                            <label for="qr_code">Código de la visita</label>
+                            <input type="text" class="form-control" id="qr_code" name="qr_code" maxlength="64" autocomplete="off" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Registrar entrada</button>
+                        {% if escaner_url %}
+                        <a href="{{ escaner_url }}" class="btn btn-secondary">Usar la cámara ESP32-CAM</a>
+                        {% endif %}
+                    </form>
+                    <p class="text-muted text-sm mt-3 mb-0">En la instalación física, una cámara ESP32-CAM lee el QR y envía este mismo código.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block datatables %}
+<script>
+    // Envía el código al servidor, igual que lo hace la cámara, y muestra la respuesta
+    document.getElementById('formCodigo').addEventListener('submit', function (evento) {
+        evento.preventDefault();
+        const campo = document.getElementById('qr_code');
+        fetch("{% url 'procesar_qr' %}", {
+            method: 'POST',
+            body: new URLSearchParams({ qr_code: campo.value.trim() })
+        })
+        .then(respuesta => respuesta.json())
+        .then(datos => {
+            Swal.fire({
+                icon: datos.success ? 'success' : 'warning',
+                title: datos.success ? 'Entrada registrada' : 'No se registró',
+                text: datos.message
+            });
+            if (datos.success) campo.value = '';
+        })
+        .catch(() => Swal.fire({ icon: 'error', title: 'No se pudo conectar', text: 'Inténtalo otra vez.' }));
+    });
+</script>
+{% endblock %}

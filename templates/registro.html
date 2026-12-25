@@ -38,10 +38,15 @@
 <div class="register-box" style="padding-top: 60px;padding-bottom: 30px;">
   <div class="card card-outline card-primary">
     <div class="card-header text-center">
-      <a href="../../index2.html" class="h1"><b>Admin</b>LTE</a>
+      <a href="{% url 'login' %}" class="h1"><b>UNEMI</b> Visitas</a>
     </div>
     <div class="card-body">
       <p class="login-box-msg">Registrate y agenda tu visita</p>
+      {% if modo_demo %}
+      <div class="alert alert-info text-sm">
+        Esta es una demo pública. Usa datos inventados: otras personas que prueben la demo pueden ver el nombre que escribas. La cédula ya está puesta y tampoco es real. Todo se borra cada vez que el servidor se reinicia.
+      </div>
+      {% endif %}
       <form action="/registroVisitante/" method="post" onsubmit="return validateForm()"enctype="multipart/form-data">{% csrf_token %}
         <div class="input-group mb-3">
           <input type="text" class="form-control" name="nombre" id="nombre" placeholder="Escribe tu Nombre" pattern="[^0-9]*" required>
@@ -60,7 +65,7 @@
           </div>
         </div>
         <div class="input-group mb-3">
-          <input type="text" class="form-control" name="cedula" id="cedula" placeholder="Digita tu Nº de Cedula" pattern="^[0-9999999999]+" maxlength="10" minlength="10" required>
+          <input type="text" class="form-control" name="cedula" id="cedula" placeholder="Digita tu Nº de Cedula" value="{{ cedula|default:"" }}" pattern="^[0-9999999999]+" maxlength="10" minlength="10" required>
           <div class="input-group-append">
             <div class="input-group-text">
               <span class="fas fa-id-card"></span>
@@ -110,10 +115,11 @@
           <span class="toggle-password " onclick="togglePasswordVisibility('confirmPassword')">Mostrar</span>
         </div>
         <p class="error-message" id="passwordError"></p>
+        {% if not modo_demo %}
         <div class="input-group mb-3">
           <p for="formFile"  style="margin-top: -5px;">Selecciona una imagen para tu perfil...</p>
           <div class="input-group mb-3">
-            <input class="form-control" type="file" name='avatar' id='avatar'  placeholder="Selecciona una imagen para tu perfil" required> 
+            <input class="form-control" type="file" name='avatar' id='avatar'  accept="image/*" required> 
             <div class="input-group-append">
               <div class="input-group-text">
                 <span class="fas fa-camera"></span>
@@ -121,6 +127,7 @@
             </div>
           </div>
         </div>
+        {% endif %}
         <div class="row">
           <!-- /.col -->
           <div class="col-12">

@@ -30,55 +30,38 @@ def generar_codigo_qr(valor):
 
     return qr_image_data
 
-def enviarCorreo(email_to, email_subject,email_body, qr_image_data):
-    # Configurar el servidor SMTP
-    smtp_server = smtplib.SMTP('smtp.gmail.com', 587)
-    smtp_server.starttls()
-    smtp_server.login(os.getenv("EMAIL"), os.getenv("PASSWORD_EMAIL"))
+def enviarCorreo(email_to, email_subject, email_body, qr_image_data=None):
+    """Envía un correo desde Gmail. Devuelve True si salió y False si no se pudo enviar."""
+    usuario = os.getenv("EMAIL")
+    clave = os.getenv("PASSWORD_EMAIL")
+    # Sin claves no hay cómo enviar, y las cuentas @reserva.test no son correos reales
+    if not usuario or not clave or email_to.endswith('.test'):
+        return False
 
     # Crear el mensaje de correo electrónico
     message = MIMEMultipart()
     message['Subject'] = email_subject
-    message['From'] = os.getenv("EMAIL")
+    message['From'] = usuario
     message['To'] = email_to
 
     # Agregar el cuerpo del correo electrónico como HTML
-    html_body = MIMEText(email_body, 'html')
-    message.attach(html_body)
+    message.attach(MIMEText(email_body, 'html'))
 
-    # Agregar la imagen del código QR como un adjunto
-    qr_image_attachment = MIMEImage(qr_image_data)
-    qr_image_attachment.add_header('Content-ID', '<qr_image>')
-    qr_image_attachment.add_header('Content-Disposition', 'inline', filename='qr.jpg')
-    message.attach(qr_image_attachment)
+    # Agregar la imagen del código QR como un adjunto, si la hay
+    if qr_image_data:
+        qr_image_attachment = MIMEImage(qr_image_data)
+        qr_image_attachment.add_header('Content-ID', '<qr_image>')
+        qr_image_attachment.add_header('Content-Disposition', 'inline', filename='qr.jpg')
+        message.attach(qr_image_attachment)
 
-    # Enviar el correo electrónico
-    smtp_server.sendmail(os.getenv("EMAIL"), email_to, message.as_string())
-
-    # Cerrar la conexión con el servidor SMTP
-    smtp_server.quit()
-
-
-def enviarCorreo2(email_to, email_subject,email_body):
-    # Configurar el servidor SMTP
-    smtp_server = smtplib.SMTP('smtp.gmail.com', 587)
-    smtp_server.starttls()
-    smtp_server.login(os.getenv("EMAIL"), os.getenv("PASSWORD_EMAIL"))
-
-    # Crear el mensaje de correo electrónico
-    message = MIMEMultipart()
-    message['Subject'] = email_subject
-    message['From'] = os.getenv("EMAIL")
-    message['To'] = email_to
-
-    # Agregar el cuerpo del correo electrónico como HTML
-    html_body = MIMEText(email_body, 'html')
-    message.attach(html_body)
-
-
-
-    # Enviar el correo electrónico
-    smtp_server.sendmail(os.getenv("EMAIL"), email_to, message.as_string())
-
-    # Cerrar la conexión con el servidor SMTP
-    smtp_server.quit()
+    try:
+        # Espera 10 segundos como máximo: algunos servidores gratuitos bloquean el envío de correos
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as smtp_server:
+            smtp_server.starttls()
+            smtp_server.login(usuario, clave)
+            smtp_server.sendmail(usuario, email_to, message.as_string())
+        return True
+    except (OSError, smtplib.SMTPException) as error:
+        # La visita ya quedó guardada; un correo fallido no debe romper la página
+        print(f'No se pudo enviar el correo: {type(error).__name__}')
+        return False

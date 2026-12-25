@@ -1,1 +1,1 @@
-web: gunicorn Visitas.wsgi:application
+web: bash iniciar.sh

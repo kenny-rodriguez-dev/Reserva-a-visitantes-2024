@@ -1,6 +1,7 @@
 from django.db import models
 from datetime import datetime #tiempo
-from django.contrib.auth.models import AbstractBaseUser
+from django.templatetags.static import static
+from django.utils import timezone
 # Create your models here.
 
 
@@ -52,6 +53,13 @@ class Persona(models.Model):
     def __str__(self):
        return f'{self.nombres} {self.apellidos}'
 
+    @property
+    def foto_url(self):
+        """Devuelve la foto de la persona, o un dibujo neutro si no subió ninguna."""
+        if self.avatar and self.avatar.storage.exists(self.avatar.name):
+            return self.avatar.url
+        return static('img/avatar.svg')
+
 
 class Horario(models.Model):
     HorarioInicio = models.TimeField(blank=True)
@@ -98,8 +106,8 @@ class Usuario(models.Model):
     """Model definition for Usuario."""
     id_persona = models.ForeignKey(Persona, on_delete=models.CASCADE)
     id_tipousuario = models.ForeignKey(TipoUsuario, on_delete=models.CASCADE)
+    # La contraseña no va aquí: Django la guarda cifrada en su propia tabla de usuarios
     username = models.CharField('Usuario', max_length=50)
-    password = models.CharField(max_length=50)
     estado = models.BooleanField(default=True)
     class Meta:
         """Meta definition for Usuario."""
@@ -143,7 +151,7 @@ class Solicitud(models.Model):
 class ResgistroVisita(models.Model):
     """Model definition for ResgistroVisita."""
     id_solicitud = models.ForeignKey(Solicitud, on_delete=models.CASCADE)
-    fecha_ingreso = models.DateTimeField('Fecha de ingreso', default=datetime.now)
+    fecha_ingreso = models.DateTimeField('Fecha de ingreso', default=timezone.now)
     estado = models.BooleanField(default=True)
 
     class Meta:

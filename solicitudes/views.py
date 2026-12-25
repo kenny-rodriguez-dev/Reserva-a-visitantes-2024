@@ -1,21 +1,29 @@
 from django.shortcuts import render, redirect
 from .models import *
 from django.contrib.auth.views import LoginView,LogoutView,TemplateView
-import Visitas.settings as setting
-from datetime import datetime
+from django.conf import settings as setting
+from datetime import date, datetime
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.models import User,Group
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 
 import re
-import hashlib
 import random
-from django.db.models import Q
+import secrets
+from django.db.models import Count, Q
 
 from django.template.loader import render_to_string
 # Mensajes
 from django.contrib import messages
 
-from solicitudes.funciones import generar_codigo_qr, enviarCorreo, enviarCorreo2
+from solicitudes.funciones import generar_codigo_qr, enviarCorreo
 #Creacion de las funciones para permisos para los roles
 def is_funcionario_or_superuser(user):
     return user.groups.filter(name='FUNCIONARIO').exists() or user.is_superuser
@@ -31,6 +39,39 @@ def is_guardia_or_superuser(user):
 
 def is_superuser(user):
     return user.is_superuser
+
+def persona_de(user):
+    # Busca los datos personales del usuario que inició sesión
+    usuario = Usuario.objects.filter(username=user.username).select_related('id_persona').first()
+    return usuario.id_persona if usuario else None
+
+def es_cuenta_demo(username):
+    # Las cuentas de prueba de la demo terminan en @reserva.test
+    return username.endswith('@reserva.test')
+
+def solo_su_cuenta(request, username):
+    # Cada persona puede ver y cambiar solo su propia cuenta; el administrador, cualquiera
+    if not (request.user.username == username or request.user.is_superuser):
+        raise Http404
+
+def generar_codigo():
+    # Código al azar que va dentro del QR; nadie lo puede adivinar
+    return secrets.token_hex(16)
+
+def foto_enviada(request):
+    # En la demo no se guardan fotos de los visitantes
+    return None if setting.MODO_DEMO else request.FILES.get('avatar', None)
+
+def revisar_turno(funcionario, fecha, horario):
+    # Comprueba el turno antes de guardarlo. Devuelve el problema, o None si todo está bien
+    if fecha <= date.today():
+        return 'elige una fecha a partir de mañana'
+    turnos = [f'De {h.HorarioInicio:%H:%M} a {h.HorarioFin:%H:%M}' for h in funcionario.horario.all()]
+    if horario not in turnos:
+        return 'elige un horario disponible'
+    if Solicitud.objects.filter(id_funcionario=funcionario, fecha_reservada=fecha, horario=horario, estado=True).exists():
+        return 'ese horario ya está ocupado'
+    return None
 
 # Create your views here.
 class LoginFormView(LoginView):
@@ -49,6 +90,12 @@ class LoginFormView(LoginView):
 class adminInicioView(TemplateView):
    
     template_name = 'inicio.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        # El administrador no agenda visitas: entra directo a la lista de funcionarios
+        if request.user.is_superuser:
+            return redirect('/adminFuncionarios/')
+        return super().dispatch(request, *args, **kwargs)
 
     # def get_context_data(self, **kwargs):
     #     context = super().get_context_data(**kwargs)
@@ -87,29 +134,36 @@ class adminInicioView(TemplateView):
 # Base Admin
 # Perfil Usuario
 def verUsuario(request, username):
-    usuario = Usuario.objects.get(username=username)
-    personas = Persona.objects.all()
-    tipousuario = TipoUsuario.objects.all()
-    return render(request, 'perfil.html', {'usuario': usuario, 'personas': personas, 'tipoUsuario': tipousuario})
-def contraUsuario(request, username):
-    usuario = Usuario.objects.get(username=username)
-    personas = Persona.objects.all()
-    tipousuario = TipoUsuario.objects.all()
-    return render(request, 'cambio_contra.html', {'usuario': usuario, 'personas': personas, 'tipoUsuario': tipousuario})
+    solo_su_cuenta(request, username)
+    usuario = get_object_or_404(Usuario, username=username)
+    return render(request, 'perfil.html', {'usuario': usuario})
 
+def contraUsuario(request, username):
+    solo_su_cuenta(request, username)
+    usuario = get_object_or_404(Usuario, username=username)
+    return render(request, 'cambio_contra.html', {'usuario': usuario})
+
+@require_POST
 def editarContraseña(request, username):
-    n_contrasena = request.POST.get('password')
-    usuario = Usuario.objects.get(username=username)
-    user = User.objects.get(username=username)
+    solo_su_cuenta(request, username)
+    user = get_object_or_404(User, username=username)
+    if setting.MODO_DEMO and es_cuenta_demo(username):
+        # Si alguien la cambia, los demás ya no podrían entrar a la demo
+        messages.warning(request, 'Esta es una cuenta de prueba: su contraseña no se puede cambiar.')
+        return redirect(f'/contraUsuario/{username}')
+    n_contrasena = request.POST.get('password', '')
     try:
-        usuario.password = n_contrasena
-        usuario.save()
-        user.set_password(n_contrasena)
-        user.save()
-        messages.success(request, 'Contraseña actualizada correctamente!')
-    except:
-        messages.warning(request, '¡¡Error inesperado: No se actualizo la contraseña!')
+        validate_password(n_contrasena, user)
+    except ValidationError:
+        messages.warning(request, 'Usa una contraseña más segura: mínimo 8 caracteres, con letras y números.')
+        return redirect(f'/contraUsuario/{username}')
+    user.set_password(n_contrasena)
+    user.save()
+    if request.user == user:
+        update_session_auth_hash(request, user)  # Mantiene la sesión abierta después del cambio
+    messages.success(request, 'Contraseña actualizada correctamente!')
     return redirect('/')
+
 # Horario
 @user_passes_test(is_funcionario_or_superuser)
 def adminHorario(request):
@@ -264,9 +318,18 @@ def validar_cedula(cedula):
     return verificador_calculado == verificador
 
 #Usuario
-def visitante(request):
-    return render(request, 'registro.html')
+def cedula_inventada():
+    # Número con formato de cédula que no puede ser de nadie: el tercer dígito 9 no se usa en personas
+    base = '249' + ''.join(str(random.randint(0, 9)) for _ in range(6))
+    return next(base + str(d) for d in range(10) if validar_cedula(base + str(d)))
 
+def visitante(request):
+    # En la demo el formulario ya trae una cédula inventada para no pedir la verdadera
+    cedula = cedula_inventada() if setting.MODO_DEMO else ''
+    return render(request, 'registro.html', {'cedula': cedula})
+
+@require_POST
+@transaction.atomic
 def registroVisitante(request):
     nombres = request.POST['nombre'].upper()
     apellidos = request.POST['apellido'].upper()
@@ -274,7 +337,7 @@ def registroVisitante(request):
     correo = request.POST['email']
     telefono = request.POST['celular']
     ciudad = request.POST['ciudad'].upper()
-    foto = request.FILES.get('avatar', None)
+    foto = foto_enviada(request)
     contrasena=request.POST['password']
 
     usuarios= correo
@@ -286,7 +349,7 @@ def registroVisitante(request):
     elif Persona.objects.filter(cedula=cedula).exists():
         messages.warning(request,'¡No se registro: La cedula ya existe!')
         return redirect('/visitante')
-    elif Persona.objects.filter(email=correo).exists():
+    elif Persona.objects.filter(email=correo).exists() or User.objects.filter(username=correo).exists():
         messages.warning(request,'¡No se registro: El email ya existe!')
         return redirect('/visitante')
     else:
@@ -309,11 +372,10 @@ def registroVisitante(request):
             id_persona=persona,
             id_tipousuario=tipo_user,
             username=usuarios,
-            password=contrasena,
         )
         #-----Asignar Usuario y Grupo
         usuario=User.objects.create(
-            username=usuarios,email=correo,first_name=nombres,last_name=apellidos,is_staff="False"
+            username=usuarios,email=correo,first_name=nombres,last_name=apellidos,is_staff=False
         )
         usuario.set_password(contrasena)
         usuario.save()
@@ -343,7 +405,7 @@ def registroFuncionario(request):
         cargo_id = int(request.POST['cargo'])
         ciudad = request.POST['ciudad'].upper()
         horarios = request.POST.getlist('horario')
-        foto = request.FILES.get('avatar', None)
+        foto = foto_enviada(request)
 
         usuarios= correo
 
@@ -379,7 +441,7 @@ def registroFuncionario(request):
             funcionarios.save()
             #-----Asignar Usuario y Grupo
             usuario=User.objects.create(
-                username=usuarios,email=correo,first_name=nombres,last_name=apellidos,is_staff="False"
+                username=usuarios,email=correo,first_name=nombres,last_name=apellidos,is_staff=False
             )
             usuario.set_password(cedula)
             usuario.save()
@@ -397,7 +459,6 @@ def registroFuncionario(request):
                     id_persona=persona,
                     id_tipousuario=tipo_user,
                     username=usuarios,
-                    password=cedula,  
                 )
         messages.success(request,'¡Nuevo funcionario registrado!')
     except:
@@ -421,7 +482,7 @@ def editarFuncionario(request):
     n_telefono = request.POST.get('telefono')
     n_ciudad = request.POST.get('ciudad').upper()
     n_horario = request.POST.getlist('horario')
-    n_avatar = request.FILES.get('avatar')
+    n_avatar = foto_enviada(request)
     cargo=Cargo()
     cargo.id = int(request.POST.get('cargo'))
     nueva_cargo=cargo
@@ -441,8 +502,7 @@ def editarFuncionario(request):
                 persona.email = n_email
                 persona.telefono = n_telefono
                 persona.ciudad = n_ciudad
-                if request.POST.get('avatar')=='' :
-                    print('no hay imagen')
+                if not n_avatar:
                     persona.avatar = imagen
                 else:
                     persona.avatar = n_avatar
@@ -467,10 +527,6 @@ def eliminarFuncionario(request, id):
     messages.success(request,'¡Funcionario eliminado con exito!')
     return redirect('/adminFuncionarios')
 
-from django.views.decorators.csrf import ensure_csrf_cookie
-from django.http import JsonResponse
-from django.db.models import Count
-from datetime import date, timedelta, datetime
 
 @ensure_csrf_cookie
 def obtener_fechas_funcionario(request):
@@ -495,9 +551,6 @@ def obtener_fechas_funcionario(request):
             
             # Formatear las fechas al formato 'YYYY-MM-DD'
             fechas_formateadas = [fecha.strftime('%Y-%m-%d') for fecha in fechas_repetidas]
-            print(fechas_formateadas)
-            
-            
             return JsonResponse({'success': True, 'fechas': list(fechas_formateadas)})
         except Funcionario.DoesNotExist:
             return JsonResponse({'success': False, 'error_message': 'ID de funcionario no proporcionado'})
@@ -525,10 +578,10 @@ def obtener_horarios_funcionario(request):
                 for horario in horariosF
             ]
 
-            # Obtener horarios que no se repiten
+            # Quitar los horarios ya ocupados y ordenar los que quedan libres
             conjunto1 = set(horarios_formateados)
             conjunto2 = set(horarios_funcionario_formateados)
-            lista_horarios_no_repetidos = list(conjunto1.symmetric_difference(conjunto2))
+            lista_horarios_no_repetidos = sorted(conjunto2 - conjunto1)
             
             # Convierte los horarios a un formato adecuado (por ejemplo, lista de diccionarios)
             horarios_json = [{'inicio': horario.split(' - ')[0], 'fin': horario.split(' - ')[1]} for horario in lista_horarios_no_repetidos]
@@ -541,218 +594,166 @@ def obtener_horarios_funcionario(request):
     return JsonResponse({'success': False, 'error_message': 'No se recibieron datos válidos'})
 
 
+@require_POST
+@user_passes_test(is_visitante_or_superuser)
 def registroSolicitud(request):
-    id_Funcionario = int(request.POST['funcionario'])
-    visitanteS = request.POST['visitante']
-    motivo = request.POST['motivo'].upper()
-    horario = request.POST['horario']
-    fecha = request.POST['fecha']
-
     try:
-        fecha = datetime.strptime(fecha, "%y-%m-%d")
-        fecha = fecha.strftime("%Y-%m-%d")
-        # horario = re.findall(r'\b\d{1,2}:\d{2}\b', horario)
-        # horario = [datetime.strptime(hora, "%H:%M") for hora in horario]
-        # horaInicio = horario[0].strftime("%H:%M:%S")
-        # horaFin = horario[1].strftime("%H:%M:%S")
+        fecha = datetime.strptime(request.POST['fecha'], "%y-%m-%d").date()
+        horario = request.POST['horario']
+        # La solicitud siempre queda a nombre de quien inició sesión
+        visitante = Visitante.objects.get(id_persona=persona_de(request.user))
+        funcionario = Funcionario.objects.get(id=request.POST['funcionario'], estado=True)
 
-        persona = Persona.objects.get(email = visitanteS)
+        problema = revisar_turno(funcionario, fecha, horario)
+        if problema:
+            messages.warning(request, f'¡No se registro: {problema}!')
+            return redirect('/adminInicioView')
 
-        visitante = Visitante.objects.get(id_persona = persona )
-        print(visitante.id)
-        funcionario = Funcionario.objects.get(id=id_Funcionario)
-
-        #Generar codigo unico para el qr
-
-        # Concatenar las variables en una cadena
-        cadena_combinada = f"{persona}-{fecha}-{visitante}"
-
-        # Convertir la cadena a una lista de caracteres
-        lista_caracteres = list(cadena_combinada)
-
-        # Añadir un carácter aleatorio
-        caracter_random = chr(random.randint(33, 126))  # ASCII entre ! y ~
-        lista_caracteres.append(caracter_random)
-
-        # Mezclar aleatoriamente los caracteres
-        random.shuffle(lista_caracteres)
-
-        # Convertir la lista de caracteres de nuevo a una cadena
-        cadena_mezclada = ''.join(lista_caracteres)
-
-        # Calcular el hash MD5 de la cadena mezclada
-        hash_md5 = hashlib.md5(cadena_mezclada.encode()).hexdigest()
-
-        solicitud = Solicitud.objects.create(
+        Solicitud.objects.create(
             id_visitante = visitante,
             id_funcionario = funcionario,
-            motivo = motivo,
+            motivo = request.POST['motivo'].upper(),
             fecha_reservada = fecha,
             horario = horario,
-            codigo_qr = hash_md5,
-        ) 
-        solicitud.save()
+            codigo_qr = generar_codigo(),
+        )
         messages.success(request,'¡Solicitud registrada con exito!')
-    except:
+    except Exception:
         messages.warning(request,'¡Error inesperado: No se registro la solicitud')
-    return redirect('/adminInicioView')
+        return redirect('/adminInicioView')
+    return redirect('/solicitudes_visitante')
 
 @user_passes_test(is_visitante_or_superuser)
 def solicitudes_visitante(request):
     listaFuncionarios = Funcionario.objects.all().order_by('id')
     listaHorarios = Horario.objects.all()
-    usuario_logueado = request.user
-    listaSolicitud = Solicitud.objects.filter(id_visitante__id_persona__nombres=usuario_logueado.first_name, id_visitante__id_persona__apellidos=usuario_logueado.last_name)
+    listaSolicitud = Solicitud.objects.filter(id_visitante__id_persona=persona_de(request.user)).order_by('-id')
     return render(request, 'solitud_Vistante.html', {'funcionarios': listaFuncionarios,'solicitudes': listaSolicitud, 'horarios':listaHorarios})
 
 @user_passes_test(is_funcionario_or_superuser_or_guardia)
 def funcionario_solicitud(request):
-    usuario_logueado = request.user
-    listaSolicitud = Solicitud.objects.filter(id_funcionario__id_persona__nombres=usuario_logueado.first_name, id_funcionario__id_persona__apellidos=usuario_logueado.last_name).order_by('id')
+    listaSolicitud = Solicitud.objects.filter(id_funcionario__id_persona=persona_de(request.user)).order_by('-id')
     return render(request, 'funcionario_solicitud.html', {'solicitudes':listaSolicitud})
 
-def aprobarSolicitud(request, id):
-    solicitud = Solicitud.objects.get(id=id)
-    solicitud.estado_solicitud = 'aprobado'
-    solicitud.save()
+def solicitud_pendiente_de(user, id):
+    # Solo el funcionario que recibió la solicitud (o el administrador) puede responderla, y una sola vez
+    solicitudes = Solicitud.objects.filter(estado_solicitud='pendiente')
+    if not user.is_superuser:
+        solicitudes = solicitudes.filter(id_funcionario__id_persona=persona_de(user))
+    return get_object_or_404(solicitudes, id=id)
 
+def avisar_aprobacion(solicitud):
+    # Envía al visitante el correo con su código QR. Devuelve True si se pudo enviar
     rango_horario = solicitud.horario.split()
-
-    hora_inicio = (datetime.strptime(rango_horario[1], "%H:%M").time()).strftime("%I:%M %p")
-    hora_fin = (datetime.strptime(rango_horario[3],"%H:%M").time()).strftime("%I:%M %p")
-
+    hora_inicio = datetime.strptime(rango_horario[1], "%H:%M").strftime("%I:%M %p")
+    hora_fin = datetime.strptime(rango_horario[3], "%H:%M").strftime("%I:%M %p")
+    funcionario = solicitud.id_funcionario
+    visitante = solicitud.id_visitante.id_persona
     data = {
-        'funcionario':f'{solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-        'cargo': solicitud.id_funcionario.id_cargo.nombre,
-        'visitante':f'{solicitud.id_visitante.id_persona.nombres.upper()} {solicitud.id_visitante.id_persona.apellidos.upper()}.',
-        'estado':solicitud.estado_solicitud.upper(),
+        'funcionario':f'{funcionario.id_persona}.'.upper(),
+        'cargo': funcionario.id_cargo.nombre,
+        'visitante':f'{visitante}.'.upper(),
+        'estado':'APROBADO',
         'fecha_reserva':solicitud.fecha_reservada,
         'hora_inicio':hora_inicio,
         'hora_fin':hora_fin,
     }
-    email_body = render_to_string('correo.html', data)
-    enviarCorreo(
-            email_to=solicitud.id_visitante.id_persona.email,
-            email_subject=F'[ATENCIÓN] CONFIRMACIÓN DE REUNION CON EL FUNCIONARIO {solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-            email_body=email_body,
-            qr_image_data=generar_codigo_qr(solicitud.codigo_qr)
-        )
+    return enviarCorreo(
+        email_to=visitante.email,
+        email_subject=f'[ATENCIÓN] CONFIRMACIÓN DE REUNION CON EL FUNCIONARIO {funcionario.id_persona}.'.upper(),
+        email_body=render_to_string('correo.html', data),
+        qr_image_data=generar_codigo_qr(solicitud.codigo_qr),
+    )
+
+def mensaje_aprobacion(enviado):
+    if enviado:
+        return '¡Visita aprobada! El visitante recibirá su código QR por correo.'
+    return '¡Visita aprobada! El visitante puede ver su código QR en la pantalla Solicitudes.'
+
+@user_passes_test(is_funcionario_or_superuser_or_guardia)
+def aprobarSolicitud(request, id):
+    solicitud = solicitud_pendiente_de(request.user, id)
+    solicitud.estado_solicitud = 'aprobado'
+    solicitud.save()
+    messages.success(request, mensaje_aprobacion(avisar_aprobacion(solicitud)))
     return redirect('/funcionario_solicitud')
 
+@user_passes_test(is_funcionario_or_superuser_or_guardia)
 def rechazarSolicitud(request, id):
-    solicitud = Solicitud.objects.get(id=id)
+    solicitud = solicitud_pendiente_de(request.user, id)
     solicitud.estado_solicitud = 'rechazado'
     solicitud.estado = False
     solicitud.save()
+    funcionario = solicitud.id_funcionario
     data = {
-        'funcionario':f'{solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-        'cargo': solicitud.id_funcionario.id_cargo.nombre,
-        'visitante':f'{solicitud.id_visitante.id_persona.nombres.upper()} {solicitud.id_visitante.id_persona.apellidos.upper()}.',
-        'estado':solicitud.estado_solicitud.upper(),
+        'funcionario':f'{funcionario.id_persona}.'.upper(),
+        'cargo': funcionario.id_cargo.nombre,
+        'visitante':f'{solicitud.id_visitante.id_persona}.'.upper(),
+        'estado':'RECHAZADO',
     }
-    email_body = render_to_string('correoR.html', data)
-    enviarCorreo2(
-            email_to=solicitud.id_visitante.id_persona.email,
-            email_subject=F'[ATENCIÓN] SOLICITUD DE REUNION DENEGADA CON EL FUNCIONARIO {solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-            email_body=email_body,
-        )
+    enviarCorreo(
+        email_to=solicitud.id_visitante.id_persona.email,
+        email_subject=f'[ATENCIÓN] SOLICITUD DE REUNION DENEGADA CON EL FUNCIONARIO {funcionario.id_persona}.'.upper(),
+        email_body=render_to_string('correoR.html', data),
+    )
+    messages.success(request, 'Solicitud rechazada.')
     return redirect('/funcionario_solicitud')
 
 #Agendamiento directo por parte del funcionario
+@require_POST
+@user_passes_test(is_funcionario_or_superuser_or_guardia)
 def registroAgendamiento(request):
     try:
-        id_Funcionario = int(request.POST['funcionario'])
-        visitanteS = request.POST['visitante']
-        motivo = request.POST['motivo'].upper()
+        fecha = datetime.strptime(request.POST['fecha'], "%y-%m-%d").date()
         horario = request.POST['horario']
-        fecha = request.POST['fecha']
+        visitante = Visitante.objects.get(id=request.POST['visitante'])
+        # El funcionario agenda solo en su propia agenda
+        funcionario = Funcionario.objects.get(id_persona=persona_de(request.user), estado=True)
 
-        fecha = datetime.strptime(fecha, "%y-%m-%d")
-        fecha = fecha.strftime("%Y-%m-%d")
-
-        print(horario)
-        print(visitanteS)
-  
-        persona = Persona.objects.get(email=visitanteS)
-        visitante = Visitante.objects.get(id_persona = persona )
-        print(visitante.id)
-        funcionario = Funcionario.objects.get(id=id_Funcionario)
-
-        #Generar codigo unico para el qr
-
-        # Concatenar las variables en una cadena
-        cadena_combinada = f"{persona}-{fecha}-{visitante}"
-
-        # Convertir la cadena a una lista de caracteres
-        lista_caracteres = list(cadena_combinada)
-
-        # Añadir un carácter aleatorio
-        caracter_random = chr(random.randint(33, 126))  # ASCII entre ! y ~
-        lista_caracteres.append(caracter_random)
-
-        # Mezclar aleatoriamente los caracteres
-        random.shuffle(lista_caracteres)
-
-        # Convertir la lista de caracteres de nuevo a una cadena
-        cadena_mezclada = ''.join(lista_caracteres)
-
-        # Calcular el hash MD5 de la cadena mezclada
-        hash_md5 = hashlib.md5(cadena_mezclada.encode()).hexdigest()
+        problema = revisar_turno(funcionario, fecha, horario)
+        if problema:
+            messages.warning(request, f'¡No se registro: {problema}!')
+            return redirect('/adminInicioView')
 
         solicitud = Solicitud.objects.create(
             id_visitante = visitante,
             id_funcionario = funcionario,
-            motivo = motivo,
+            motivo = request.POST['motivo'].upper(),
             fecha_reservada = fecha,
             horario = horario,
-            codigo_qr = hash_md5,
+            codigo_qr = generar_codigo(),
             estado_solicitud = 'aprobado',
-        ) 
-        solicitud.save()
-
-        rango_horario = solicitud.horario.split()
-
-        hora_inicio = (datetime.strptime(rango_horario[1], "%H:%M").time()).strftime("%I:%M %p")
-        hora_fin = (datetime.strptime(rango_horario[3],"%H:%M").time()).strftime("%I:%M %p")
-
-        data = {
-            'funcionario':f'{solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-            'cargo': solicitud.id_funcionario.id_cargo.nombre,
-            'visitante':f'{solicitud.id_visitante.id_persona.nombres.upper()} {solicitud.id_visitante.id_persona.apellidos.upper()}.',
-            'estado':solicitud.estado_solicitud.upper(),
-            'fecha_reserva':solicitud.fecha_reservada,
-            'hora_inicio':hora_inicio,
-            'hora_fin':hora_fin,
-        }
-        email_body = render_to_string('correo.html', data)
-        enviarCorreo(
-                email_to=solicitud.id_visitante.id_persona.email,
-                email_subject=F'[ATENCIÓN] CONFIRMACIÓN DE REUNION CON EL FUNCIONARIO {solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-                email_body=email_body,
-                qr_image_data=generar_codigo_qr(solicitud.codigo_qr)
-            )
-        
-        messages.success(request,'¡Solicitud registrada con exito!')  
-    except:
+        )
+        messages.success(request, mensaje_aprobacion(avisar_aprobacion(solicitud)))
+    except Exception:
         messages.warning(request,'¡Error inesperado: No se registro la reserva')
-    return redirect('/funcionario_solicitud')  
+        return redirect('/adminInicioView')
+    return redirect('/funcionario_solicitud')
+
+def codigo_qr(request, id):
+    # Muestra el QR de una visita aprobada, solo al visitante, al funcionario o al administrador
+    solicitud = get_object_or_404(Solicitud, id=id, estado_solicitud='aprobado')
+    permitidas = (solicitud.id_visitante.id_persona, solicitud.id_funcionario.id_persona)
+    if not (request.user.is_superuser or persona_de(request.user) in permitidas):
+        raise Http404
+    respuesta = HttpResponse(generar_codigo_qr(solicitud.codigo_qr), content_type='image/jpeg')
+    respuesta['Cache-Control'] = 'private, no-store'  # El navegador no guarda una copia
+    return respuesta
 
 
 # ESP32-CAM
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-
-@csrf_exempt  # Necesario si quieres deshabilitar la protección CSRF para esta vista (¡Ten cuidado!)
+@csrf_exempt  # La cámara ESP32-CAM no puede enviar el token CSRF, por eso esta vista no lo pide
 def procesar_qr(request):
     if request.method == 'POST':
         qr_code = request.POST.get('qr_code', '')
-        print(f'QRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR: {qr_code}')
         try:
             # Intentar obtener la solicitud con el qr_code
             solicitud = Solicitud.objects.get(codigo_qr=qr_code)
 
             # Verificar y cambiar el estado si es necesario
-            if solicitud.estado:
+            if solicitud.estado_solicitud == 'pendiente':
+                return JsonResponse({'success': False, 'message': 'La visita todavía no está aprobada.', 'estado_cambiado': False})
+            elif solicitud.estado:
                 solicitud.estado = False
                 solicitud.estado_solicitud = 'procesado'
                 solicitud.save()
@@ -773,37 +774,14 @@ def procesar_qr(request):
 
 
 
+@user_passes_test(is_guardia_or_superuser)
+def escaner(request):
+    # Pantalla del guardia para registrar la entrada escribiendo el código del QR
+    return render(request, 'escaner.html', {'escaner_url': setting.ESCANER_URL})
+
+
+@user_passes_test(is_guardia_or_superuser)
 def historial(request):
-    historialVisitas = ResgistroVisita.objects.all().order_by('id')
+    historialVisitas = ResgistroVisita.objects.all().order_by('-id')
 
     return render(request, 'registroVisitantes.html', {'historial': historialVisitas})
-
-
-# def aprobarSolicitud(request, id):
-#     solicitud = Solicitud.objects.get(id=id)
-#     solicitud.estado_solicitud = 'aprobado'
-#     solicitud.save()
-
-#     rango_horario = solicitud.horario.split()
-
-#     hora_inicio = (datetime.strptime(rango_horario[1], "%H:%M").time()).strftime("%I:%M %p")
-#     hora_fin = (datetime.strptime(rango_horario[3],"%H:%M").time()).strftime("%I:%M %p")
-
-#     data = {
-#         'funcionario':f'{solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-#         'cargo': solicitud.id_funcionario.id_cargo.nombre,
-#         'visitante':f'{solicitud.id_visitante.id_persona.nombres.upper()} {solicitud.id_visitante.id_persona.apellidos.upper()}.',
-#         'estado':solicitud.estado_solicitud.upper(),
-#         'fecha_reserva':solicitud.fecha_reservada,
-#         'hora_inicio':hora_inicio,
-#         'hora_fin':hora_fin,
-#     }
-#     email_body = render_to_string('correo.html', data)
-#     enviarCorreo(
-#             email_to=solicitud.id_visitante.id_persona.email,
-#             email_subject=F'[ATENCIÓN] CONFIRMACIÓN DE REUNION CON EL FUNCIONARIO {solicitud.id_funcionario.id_persona.nombres.upper()} {solicitud.id_funcionario.id_persona.apellidos.upper()}.',
-#             email_body=email_body,
-#             qr_image_data=generar_codigo_qr(solicitud.codigo_qr)
-#         )
-#     return redirect('/funcionario_solicitud')
-

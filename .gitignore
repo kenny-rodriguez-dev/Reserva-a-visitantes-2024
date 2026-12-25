@@ -28,3 +28,6 @@ arduino_secrets.h
 
 # Entorno virtual de Python que usa este proyecto
 vis/
+
+# Archivos estáticos que Django junta al publicar
+/staticfiles/

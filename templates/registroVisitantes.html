@@ -43,7 +43,7 @@
                             <tr>
                                 <td class="text-center pt-3">{{forloop.counter}}</td> 
                                 <td class="text-center align-middle">
-                                    <img src="../media/{{h.id_solicitud.id_visitante.id_persona.avatar}}" class="img-circle " style="max-width: 40px;">
+                                    <img src="{{h.id_solicitud.id_visitante.id_persona.foto_url}}" class="img-circle " style="max-width: 40px;">
                                 </td>
                                 <td class="pt-1 align-middle ">{{h.id_solicitud.id_visitante.id_persona.nombres|title}} {{h.id_solicitud.id_visitante.id_persona.apellidos|title}}</td>
                                 <td class="pt-1 align-middle ">{{ h.fecha_ingreso|date:"Y-m-d" }}</td>

@@ -73,7 +73,9 @@ urlpatterns = [
 
     # ESP32-CAM
     path('procesar_qr/', views.procesar_qr, name='procesar_qr'),
-    path('historial/', views.historial, name='historial'),
+    path('escaner/', login_required(views.escaner), name='escaner'),
+    path('codigo_qr/<int:id>', login_required(views.codigo_qr), name='codigo_qr'),
+    path('historial/', login_required(views.historial), name='historial'),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

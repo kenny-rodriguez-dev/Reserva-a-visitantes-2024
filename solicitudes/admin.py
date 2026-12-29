@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import TipoUsuario, Cargo, Persona, Funcionario, Visitante, Usuario, Horario, Solicitud, ResgistroVisita
-# Register your models here.
 
+# Columnas que se ven en el panel de Django
 class TipoUsuarioAdmin(admin.ModelAdmin):
     list_display = ('id', 'nombre','estado')
 

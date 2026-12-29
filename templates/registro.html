@@ -6,15 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro Visitante</title>
 
-  <!-- Google Font: Source Sans Pro -->
+  <!-- Letra -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
-  <!-- Font Awesome -->
+  <!-- Íconos -->
   <link rel="stylesheet" href="{% static 'css/all.min.css' %}">
-  <!-- icheck bootstrap -->
   <link rel="stylesheet" href="{% static 'css/icheck-bootstrap.min.css' %}">
-  <!-- Theme style -->
+  <!-- Estilos de AdminLTE -->
   <link rel="stylesheet" href="{% static 'css/adminlte.min.css' %}">
-  <!-- SweetAlert2 para alertas atractivas -->
+  <!-- Alertas -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10/dist/sweetalert2.min.css">
   <style>
     .password-container {
@@ -129,13 +128,12 @@
         </div>
         {% endif %}
         <div class="row">
-          <!-- /.col -->
           <div class="col-12">
             <button type="submit" class="btn btn-primary btn-block">Registrate</button>
           </div>
-          <!-- /.col -->
         </div>
         <script>
+          // Muestra u oculta la contraseña
           function togglePasswordVisibility(fieldId) {
             var passwordInput = document.getElementById(fieldId);
             var toggleButton = document.querySelector(".toggle-password");
@@ -149,6 +147,7 @@
             }
           }
       
+          // Revisa que las dos contraseñas sean iguales
           function validateForm() {
             var password = document.getElementById("password").value;
             var confirmPassword = document.getElementById("confirmPassword").value;
@@ -166,25 +165,23 @@
       </form>
       <a href="{% url 'login' %}" class="text-center">Ya tengo una cuenta</a>
     </div>
-    <!-- /.form-box -->
-  </div><!-- /.card -->
+  </div>
 </div>
-<!-- /.register-box -->
 
 <!-- jQuery -->
 <script src="{% static 'js/jquery.min.js' %}"></script>
-<!-- Bootstrap 4 -->
+<!-- Bootstrap -->
 <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
-<!-- AdminLTE App -->
+<!-- AdminLTE -->
 <script src="{% static 'js/adminlte.min.js' %}"></script>
 <script src="https://kit.fontawesome.com/26084d939f.js" crossorigin="anonymous"></script>
-<!-- SweetAlert2 para alertas atractivas -->
+<!-- Alertas -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
 
 {% if messages %}
     {% for message in messages %}
         <script>
-            // Personalizar la alerta según el tipo de mensaje
+            // Muestra una alerta según el mensaje
             {% if message.tags == 'success' %}
                 Swal.fire({
                     icon: 'success',
@@ -207,7 +204,6 @@
                     text: "{{ message }}",
                 });
             {% else %}
-                // En caso de que el mensaje no tenga una etiqueta específica, mostrarlo como informativo
                 Swal.fire({
                     icon: 'info',
                     title: 'Información',

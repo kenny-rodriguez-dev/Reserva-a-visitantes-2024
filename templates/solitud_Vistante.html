@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
+    <!-- Título -->
     <section class="content-header">
         <div class="container-fluid">
             <div class="row mb-2">
@@ -18,15 +18,14 @@
                     </ol>
                 </div>
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
 
-    <!-- Main content -->
+    <!-- Contenido -->
 
     <section class="content">
         <div class="container-fluid">    
             <div class="card">        
-                <!-- /.card-header -->
                 <div class="card-body">
                     <table id="example1" class="table table-bordered table-striped">
                         <thead>
@@ -79,17 +78,15 @@
                         </tbody>
                     </table>
                 </div>
-                <!-- /.card-body -->
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
-    <!-- /.content -->
 </div>
 {% endblock %}
 
 {% block datatables %}
 <script>
-    // Muestra el código QR de la visita para presentarlo en la entrada
+    // Muestra el código QR de la visita
     function verQr(imagen, codigo) {
         Swal.fire({
             title: 'Presenta este código en la entrada',
@@ -103,7 +100,7 @@
     }
 
     $(function () {
-        // Configuración de DataTable
+        // Tabla con búsqueda y páginas
         $("#example1").DataTable({
             "responsive": true,
             "lengthChange": false,
@@ -118,19 +115,16 @@
             "pageLength": 5,
         }).buttons().container().appendTo('#example1_wrapper .col-md-6:eq(0)');
 
-        // Ocultar todos los botones excepto el botón "colvis"
+        // Oculta los botones que no se usan
         $('div.dt-buttons > button').not('.buttons-colvis').css('display', 'none');
 
-        // Obtener el contenedor de botones
+        // Estilo de los botones
         var buttonContainer = $("#example1_wrapper .col-md-6:eq(0)").find('.btn-group');
 
-        // Quitar la clase 'btn-group' de todos los botones
         buttonContainer.removeClass('btn-group');
 
-        // Agregar la clase 'btn' a cada botón
         buttonContainer.find('button').addClass('btn btn-round');
 
-        // Añadir un margen a los botones para separarlos
         buttonContainer.find('button').css('margin-right',);
 
         const select = document.getElementById("horario");

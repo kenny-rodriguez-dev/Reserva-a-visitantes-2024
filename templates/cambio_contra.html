@@ -20,7 +20,7 @@
     }
 </style>
 <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
+    <!-- Título -->
     <section class="content-header">
         <div class="container-fluid">
             <div class="row mb-2">
@@ -34,9 +34,9 @@
                     </ol>
                 </div>
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
-    <!-- Main content -->
+    <!-- Contenido -->
     <section class="content">
         <div class="container-fluid">     
             <div class="card">
@@ -49,7 +49,6 @@
                                     <input type="text" name="funcionarioid" id="funcionarioid" class="form-control d-none" value="{{cargo.id }}" readonly required>
                                 </div>
                             </div>
-                            <!-- Nombre y Apellido -->
                             <div class="row">
                                 <div class="input-group mb-3">
                                     <div class="input-group-append">
@@ -74,6 +73,7 @@
                             <a href="/verUsuario/{{user.username}}" class="btn btn-secondary">Cancelar</a>
                             <button type="submit" class="btn btn-primary">Actualizar</button>
                             <script>
+                                // Muestra u oculta la contraseña
                                 function togglePasswordVisibility(fieldId) {
                                   var passwordInput = document.getElementById(fieldId);
                                   var toggleButton = document.querySelector(".toggle-password");
@@ -87,6 +87,7 @@
                                   }
                                 }
                             
+                                // Revisa que las dos contraseñas sean iguales
                                 function validateForm() {
                                   var password = document.getElementById("password").value;
                                   var confirmPassword = document.getElementById("confirmPassword").value;
@@ -103,10 +104,8 @@
                             </script>
                         </form>
                 </div>
-                <!-- /.card-body -->
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
-    <!-- /.content -->
 </div>
 {% endblock %}

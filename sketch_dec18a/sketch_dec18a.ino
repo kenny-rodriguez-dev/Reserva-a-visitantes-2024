@@ -1,4 +1,6 @@
-/* ======================================== Including the libraries. */
+// Lector de códigos QR con la cámara ESP32-CAM. Me basé en un ejemplo de internet y lo conecté con mi página
+
+// Librerías
 #include "esp_camera.h"
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
@@ -8,15 +10,13 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <ArduinoJson.hpp>
-// Trae el nombre y la clave del wifi desde un archivo aparte que NO se sube a GitHub
+// Nombre y clave del wifi. Este archivo no se sube a GitHub
 #include "arduino_secrets.h"
-/* ======================================== */
 
-/* ======================================== Select camera model */
+// Modelo de la cámara
 #define CAMERA_MODEL_AI_THINKER
-/* ======================================== */
 
-/* ======================================== GPIO of camera models */
+// Pines de la cámara
 #if defined(CAMERA_MODEL_AI_THINKER)
   #define PWDN_GPIO_NUM     32
   #define RESET_GPIO_NUM    -1
@@ -38,18 +38,17 @@
 #else
   #error "Camera model not selected"
 #endif
-/* ======================================== */
 
-// LEDs GPIO
+// Pines de las luces
 #define LED_OnBoard 4
 #define LED_Green   12
 #define LED_Blue    13
 #define ledcAttachPin
 #define ledcSetup
-// creating a task handle
+// Tarea que lee los códigos QR
 TaskHandle_t QRCodeReader_Task; 
 
-/* ======================================== Variables declaration */
+// Datos del código QR
 struct QRCodeData
 {
   bool valid;
@@ -66,39 +65,31 @@ quirc_decode_error_t err;
 struct QRCodeData qrCodeData;  
 String QRCodeResult = "";
 String QRCodeResultSend = "";
-/* ======================================== */
 
-/* ======================================== */
 bool ws_run = false;
 int wsLive_val = 0;
 int last_wsLive_val;
 byte get_wsLive_interval = 0;
 bool get_wsLive_val = true;
-/* ======================================== */
 
-/* ======================================== Variables for millis() */
+// Cada cuánto se revisa
 unsigned long previousMillis = 0;
 const long interval = 1000;
-/* ======================================== */
 
-/* ======================================== Replace with your network credentials */
+// Nombre y clave del wifi
 const char* ssid = SECRET_SSID;
 const char* password = SECRET_PASS;
-/* ======================================== */
 
-/* ======================================== */
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char* _STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
 static const char* _STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
 static const char* _STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
-/* ======================================== */
 
-/* ======================================== Empty handle to esp_http_server */
+// Servidores de la página y del video
 httpd_handle_t index_httpd = NULL;
 httpd_handle_t stream_httpd = NULL;
-/* ======================================== */
 
-/* ======================================== HTML code for index / main page */
+// Página que se ve al entrar a la cámara
 static const char PROGMEM INDEX_HTML[] = R"rawliteral(
 <html>
 
@@ -112,7 +103,7 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
     
       body { font-family: Arial; text-align: center; margin:0px auto; padding-top: 10px;}
 
-      /* ----------------------------------- Slider */
+      // Barra
       .slidecontainer {
         width: 100%;
       }
@@ -150,15 +141,13 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
         background: #04AA6D;
         cursor: pointer;
       }
-      /* ----------------------------------- */
 
-      /* ----------------------------------- Stream Viewer */
+      // Video
       img {
         width: auto ;
         max-width: 100% ;
         height: auto ; 
       }
-      /* ----------------------------------- */
       
     </style>
     
@@ -173,7 +162,6 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
     <br><br>
     
 
-
     <br>
 
   
@@ -184,34 +172,30 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
     
     
     <script>
-      /* ----------------------------------- Calls the video stream link and displays it */ 
+      // Muestra el video 
       window.onload = document.getElementById("vdstream").src = window.location.href.slice(0, -1) + ":81/stream";
-      /* ----------------------------------- */
       
       var slider = document.getElementById("mySlider");
       
-      /* ----------------------------------- Variable declaration and timer to display QR Code reading results. */
+      // Cada medio segundo pide el último código leído
       var myTmr;
       let qrcodeval = "...";
       start_timer();
-      /* ----------------------------------- */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Update the current slider value (each time you drag the slider handle) */
+      // Al mover la barra cambia la luz
       slider.oninput = function() {
         let slider_pwm_val = "S," + slider.value;
         send_cmd(slider_pwm_val);
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Function for sending commands */
+      // Envía una orden a la cámara
       function send_cmd(cmds) {
         var xhr = new XMLHttpRequest();
         xhr.open("GET", "/action?go=" + cmds, true);
         xhr.send();
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Start and stop the timer */
+      // Empieza y detiene el tiempo
       function start_timer() {
         myTmr = setInterval(myTimer, 500)
       }
@@ -219,51 +203,39 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
       function stop_timer() {
         clearInterval(myTmr)
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Timer to get QR Code reading result and display it. */
+      // Pide el código y lo muestra
       function myTimer() {
         getQRCodeVal();
         textQRCodeVal();
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Function to display the results of reading the QR Code. */
+      // Muestra el código
       function textQRCodeVal() {
         document.getElementById("showqrcodeval").innerHTML = qrcodeval;
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Function to send commands to the ESP32 Cam whenever the button is clicked. */
+      // Orden de un botón
       function send_btn_cmd(cmds) {
         let btn_cmd = "B," + cmds;
         send_cmd(btn_cmd);
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Function to copy QR Code reading result to clipboard. */
-      // Source: https://techoverflow.net/2018/03/30/copying-strings-to-the-clipboard-using-pure-javascript/
+      // Copia el código leído
+      // La saqué de https://techoverflow.net/2018/03/30/copying-strings-to-the-clipboard-using-pure-javascript/
       function CopyQRCodeRslt() {
-        // Create new element
         var el = document.createElement('textarea');
-        // Set value (string to be copied)
         el.value = qrcodeval;
-        // Set non-editable to avoid focus and move outside of view
         el.setAttribute('readonly', '');
         el.style = {position: 'absolute', left: '-9999px'};
         document.body.appendChild(el);
-        // Select text inside element
         el.select();
-        // Copy text to clipboard
         document.execCommand('copy');
-        // Remove temporary element
         document.body.removeChild(el);
-        /* Alert the copied text */
         alert("The result of reading the QR Code has been copied.");
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
 
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: Function to get QR Code reading results. */
+      // Pide el último código leído
       function getQRCodeVal() {
         var xhttp = new XMLHttpRequest();
         xhttp.onreadystatechange = function() {
@@ -274,23 +246,20 @@ static const char PROGMEM INDEX_HTML[] = R"rawliteral(
         xhttp.open("GET", "/getqrcodeval", true);
         xhttp.send();
       }
-      /* :::::::::::::::::::::::::::::::::::::::::::::::: */
     </script>
   
   </body>
   
 </html>
 )rawliteral";
-/* ======================================== */
 
-/* ____________________________ Index handler function to be called during GET or uri request */
+// Envía la página
 static esp_err_t index_handler(httpd_req_t *req){
   httpd_resp_set_type(req, "text/html");
   return httpd_resp_send(req, (const char *)INDEX_HTML, strlen(INDEX_HTML));
 }
-/* ____________________________ */
 
-/* ____________________________ stream handler function to be called during GET or uri request. */
+// Envía el video y lee el código QR al mismo tiempo
 static esp_err_t stream_handler(httpd_req_t *req){
   ws_run = true;
   vTaskDelete(QRCodeReader_Task);
@@ -308,7 +277,6 @@ static esp_err_t stream_handler(httpd_req_t *req){
     return res;
   }
 
-  /* ---------------------------------------- Loop to show streaming video from ESP32 Cam camera and read QR Code. */
   while(true){
     ws_run = true;
     fb = esp_camera_fb_get();
@@ -385,12 +353,10 @@ static esp_err_t stream_handler(httpd_req_t *req){
     wsLive_val++;
     if (wsLive_val > 999) wsLive_val = 0;
   }
-  /* ---------------------------------------- */
   return res;
 }
-/* ____________________________ */
 
-/* ____________________________ cmd handler function to be called during GET or uri request. */
+// Recibe las órdenes de la página
 static esp_err_t cmd_handler(httpd_req_t *req){
   char*  buf;
   size_t buf_len;
@@ -429,13 +395,7 @@ static esp_err_t cmd_handler(httpd_req_t *req){
   String getData = String(variable);
   String resultData = getValue(getData, ',', 0);
 
-  /* ---------------------------------------- Controlling the LEDs on the ESP32 Cam board with PWM. */
-  // Example :
-  // Incoming command = S,10
-  // S = Slider
-  // 10 = slider value
-  // I set the slider value range from 0 to 20.
-  // Then the slider value is changed from 0 - 20 or vice versa to 0 - 255 or vice versa.
+  // Cambia la luz de la cámara. Por ejemplo "S,10", donde 10 es la barra (va de 0 a 20)
   if (resultData == "S") {
     resultData = getValue(getData, ',', 1);
     int pwm = map(resultData.toInt(), 0, 20, 0, 255);
@@ -443,19 +403,14 @@ static esp_err_t cmd_handler(httpd_req_t *req){
     ledcAttachPin(4, 2);  
     ledcWrite(2,pwm);
   }
-  /* ---------------------------------------- */
 
-  /* ---------------------------------------- Clean the result of reading the QR Code. */
-  // Incoming Command = B,clr
-  // B = Button
-  // clr = Command to clean the results of reading the QR Code.
+  // "B,clr" borra el código leído
   if (resultData == "B") {
     resultData = getValue(getData, ',', 1);
     if (resultData == "clr") {
       QRCodeResult = "";
     }
   }
-  /* ---------------------------------------- */
   
   if(res){
     return httpd_resp_send_500(req);
@@ -464,17 +419,15 @@ static esp_err_t cmd_handler(httpd_req_t *req){
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
   return httpd_resp_send(req, NULL, 0);
 }
-/* ____________________________ */
 
-/* ____________________________ qrcoderslt handler function to be called during GET or uri request. */
+// Envía el último código leído
 static esp_err_t qrcoderslt_handler(httpd_req_t *req){
   if (QRCodeResult != "Decoding FAILED") QRCodeResultSend = QRCodeResult;
   httpd_resp_send(req, QRCodeResultSend.c_str(), HTTPD_RESP_USE_STRLEN);
   return ESP_OK;
 }
-/* ____________________________ */
 
-/* ____________________________ Subroutine for starting the web server / startCameraServer. */
+// Enciende la página y el video
 void startCameraWebServer(){
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 80;
@@ -525,26 +478,22 @@ void startCameraWebServer(){
   Serial.println(WiFi.localIP());
   Serial.println();
 }
-/* ____________________________ */
 
-/* ____________________________ VOID SETUP() */
+// Se ejecuta una vez al encender
 void setup() {
-  // put your setup code here, to run once:
-
-  // Disable brownout detector.
+  // Evita que se reinicie si baja un poco el voltaje
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 
-  /* ---------------------------------------- Init serial communication speed (baud rate). */
+  // Mensajes en la computadora
   Serial.begin(115200);
   Serial.setDebugOutput(true);
   Serial.println();
-  /* ---------------------------------------- */
 
   pinMode(LED_OnBoard, OUTPUT);
   pinMode(LED_Green, OUTPUT);
   pinMode(LED_Blue, OUTPUT);
 
-  /* ---------------------------------------- Camera configuration. */
+  // Configura la cámara
   Serial.println("Start configuring and initializing the camera...");
   camera_config_t config;
   config.ledc_channel = LEDC_CHANNEL_0;
@@ -587,21 +536,15 @@ void setup() {
   
   Serial.println("Configure and initialize the camera successfully.");
   Serial.println();
-  /* ---------------------------------------- */
 
-  /* ---------------------------------------- Connect to Wi-Fi. */
+  // Se conecta al wifi
   WiFi.mode(WIFI_STA);
   Serial.println("------------");
   Serial.print("Connecting to ");
   Serial.println(ssid);
   WiFi.begin(ssid, password);
-  /* ::::::::::::::::: The process of connecting ESP32 CAM with WiFi Hotspot / WiFi Router. */
-  /*
-   * The process timeout of connecting ESP32 CAM with WiFi Hotspot / WiFi Router is 20 seconds.
-   * If within 20 seconds the ESP32 CAM has not been successfully connected to WiFi, the ESP32 CAM will restart.
-   * I made this condition because on my ESP32-CAM, there are times when it seems like it can't connect to WiFi, so it needs to be restarted to be able to connect to WiFi.
-   */
-  int connecting_process_timed_out = 20; //--> 20 = 20 seconds.
+  // Si no se conecta en 20 segundos se reinicia, porque a veces la cámara no encuentra el wifi
+  int connecting_process_timed_out = 20; // En segundos
   connecting_process_timed_out = connecting_process_timed_out * 2;
   while (WiFi.status() != WL_CONNECTED) {
     Serial.print(".");
@@ -620,26 +563,18 @@ void setup() {
   Serial.println("WiFi connected");
   Serial.println("------------");
   Serial.println("");
-  /* ::::::::::::::::: */
-  /* ---------------------------------------- */
 
-  // Start camera web server
+  // Enciende la página
   startCameraWebServer(); 
   
-  // Calls the createTaskQRCodeReader() subroutine.
+  // Empieza a leer códigos
   createTaskQRCodeReader();
 }
-/* ____________________________ */
 
+// Se repite todo el tiempo
 void loop() {
-  // put your main code here, to run repeatedly:
-
-  /* ---------------------------------------- Condition to check whether the index page is being accessed or not. */
-  // If the index page is not accessed, the loop will call the "QRCodeReader()" Subroutine.
-  // If the index page is accessed, the Loop will not call the "QRCodeReader()" Subroutine.
-  // I created this condition because the camera cannot be accessed at the same time by the index page and the "QRCodeReader()" subroutine.
-  // Meanwhile, I designed this project to be able to read the QR Code when the index page is accessed or the index page is not being accessed.
-  // Even if I have to share camera data, I haven't found the best way to share camera data to the "QRCodeReader()" sub routine and stream function.
+  // La cámara no puede enviar el video y leer códigos en dos partes a la vez.
+  // Si ya nadie ve el video, vuelve a empezar la tarea que lee códigos
   unsigned long currentMillis = millis();
   if (currentMillis - previousMillis >= interval) {
     previousMillis = currentMillis;
@@ -662,24 +597,21 @@ void loop() {
       }
     }
   }
-  /* ---------------------------------------- */
 }
-/* ____________________________ */
 
-/* ____________________________ create "QRCodeReader_Task" using the xTaskCreatePinnedToCore() function */
+// Crea la tarea que lee los códigos QR
 void createTaskQRCodeReader() {
   xTaskCreatePinnedToCore(
-             QRCodeReader,          /* Task function. */
-             "QRCodeReader_Task",   /* name of task. */
-             10000,                 /* Stack size of task */
-             NULL,                  /* parameter of the task */
-             1,                     /* priority of the task */
-             &QRCodeReader_Task,    /* Task handle to keep track of created task */
-             0);                    /* pin task to core 0 */
+             QRCodeReader,          // Función
+             "QRCodeReader_Task",   // Nombre
+             10000,                 // Memoria
+             NULL,                  // Datos
+             1,                     // Prioridad
+             &QRCodeReader_Task,    // Para poder detenerla
+             0);                    // Núcleo 0
 }
-/* ____________________________ */
 
-/* ____________________________ QRCodeReader() */
+// Lee códigos QR mientras nadie está viendo el video
 void QRCodeReader( void * pvParameters ){
   Serial.print("QRCodeReader running on core ");
   Serial.println(xPortGetCoreID());
@@ -707,7 +639,6 @@ void QRCodeReader( void * pvParameters ){
       
       int count = quirc_count(q);
       if (count > 0) {
-        //Serial.println(count);
         quirc_extract(q, 0, &code);
         err = quirc_decode(&code, &data);
     
@@ -727,9 +658,8 @@ void QRCodeReader( void * pvParameters ){
       quirc_destroy(q);
   }
 }
-/* ____________________________ */
 
-/* ____________________________ Function to display the results of reading the QR Code on the serial monitor. */
+// Muestra los datos del código en la computadora
 void dumpData(const struct quirc_data *data)
 {
   Serial.printf("-Version: %d\n", data->version);
@@ -741,10 +671,9 @@ void dumpData(const struct quirc_data *data)
   QRCodeResult = (const char *)data->payload;
   cmd_execution();
 }
-/* ____________________________ */
 
+// Envía el código al servidor de la página
 void processQRCodeData(const String& qrCode) {
-  // Realizar una solicitud HTTP a Django
   HTTPClient http;
   http.begin("http://192.168.1.9:8000/procesar_qr/");
   http.addHeader("Content-Type", "application/x-www-form-urlencoded");
@@ -756,7 +685,7 @@ void processQRCodeData(const String& qrCode) {
     String payload = http.getString();
     Serial.println("Respuesta del servidor: " + payload);
 
-    // Analizar la respuesta JSON
+    // Respuesta del servidor
     DynamicJsonDocument jsonDoc(1024);
     DeserializationError jsonError = deserializeJson(jsonDoc, payload);
 
@@ -766,12 +695,12 @@ void processQRCodeData(const String& qrCode) {
       bool success = jsonDoc["success"];
       
       if (success) {
-        // Encender el LED verde durante 3 segundos
+        // Código correcto: luz verde por 7 segundos
         digitalWrite(LED_Green, HIGH);
         delay(7000);
         digitalWrite(LED_Green, LOW);
       } else {
-        // Encender el LED azul durante 3 segundos
+        // Código incorrecto: luz azul por 7 segundos
         digitalWrite(LED_Blue, HIGH);
         delay(7000);
         digitalWrite(LED_Blue, LOW);
@@ -784,7 +713,7 @@ void processQRCodeData(const String& qrCode) {
   http.end();
 }
 
-/* ____________________________ Subroutine to execute commands based on the results of reading the QR Code. */
+// Los códigos "LED..." encienden o apagan una luz. Después se envía el código al servidor
 void cmd_execution() {
   if (QRCodeResult == "LED BLUE ON") digitalWrite(LED_Blue, HIGH);
   if (QRCodeResult == "LED BLUE OFF") digitalWrite(LED_Blue, LOW);
@@ -792,10 +721,9 @@ void cmd_execution() {
   if (QRCodeResult == "LED GREEN OFF") digitalWrite(LED_Green, LOW);
   processQRCodeData(QRCodeResult);
 }
-/* ____________________________ */
 
-/* ____________________________ String function to process the data command */
-// I got this from : https://www.electroniclinic.com/reyax-lora-based-multiple-sensors-monitoring-using-arduino/
+// Separa un texto por comas
+// La saqué de https://www.electroniclinic.com/reyax-lora-based-multiple-sensors-monitoring-using-arduino/
 String getValue(String data, char separator, int index) {
   int found = 0;
   int strIndex[] = { 0, -1 };

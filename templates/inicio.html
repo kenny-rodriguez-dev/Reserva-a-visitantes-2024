@@ -8,7 +8,7 @@
     .weekend {
         opacity: 0.6;
         pointer-events: none;
-        /* Deshabilita la interacción del usuario */
+        /* No se puede tocar */
     }
     
     .clickable-day {
@@ -24,7 +24,7 @@
 
     }
     .dia-no-disponible {
-        pointer-events: none; /* Deshabilita la interacción del usuario */
+        pointer-events: none; /* No se puede tocar */
         border: 3px solid #ffc107 !important;
         opacity: 0.6;
     }
@@ -51,7 +51,7 @@
 {% endblock %}
 {% block content %}
 <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
+    <!-- Título -->
     <section class="content-header">
         <div class="container-fluid">
             <div class="row ">
@@ -65,7 +65,7 @@
                     </ol>
                 </div>
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
 
     <section class="content">
@@ -76,12 +76,9 @@
                 <form id="registroForm" action="/registroAgendamiento/" method="post" enctype="multipart/form-data">{% csrf_token %}
             {% endif %}  
                 <div class="row">
-                    <!-- left column -->
+                    <!-- Formulario -->
                     <div class="col-md-6">
-                        <!-- general form elements -->
                         <div class="card card-primary">
-                            <!-- /.card-header -->
-                            <!-- form start -->
                                 <div class="card-body">
                                     {% if request.user.groups.all.0.name == "VISITANTE"  or user.is_superuser %}
                                         <div class="form-group">
@@ -162,14 +159,10 @@
                                             class="pr-2"> Agotado</small>
                                     </div>
                                 </div>
-                                <!-- /.card-body -->
                         </div>
-                        <!-- /.card -->
                     </div>
-                    <!--/.col (left) -->
-                    <!-- right column -->
+                    <!-- Turnos -->
                     <div class="col-md-6">
-                        <!-- Form Element sizes -->
                         <div class="card ">
                             <div class="card-body">
                                 <label>Detalle de la solicitud</label><br>
@@ -199,12 +192,10 @@
                                     </div>
                                 </div>
                                 <div class="turno row" id="seccionTurno">                   
-                                    <!-- Botones de los turnos disponibles -->
+                                    <!-- Turnos libres -->
                                 </div>
                             </div>
-                            <!-- /.card-body -->
                         </div>
-                        <!-- /.card -->
                         <div class="card">
                             <div class="card-body">
                                 <div class="form-group">
@@ -216,7 +207,6 @@
                                 </div>
                             </div>
                         </div>        
-                        <!-- /.card -->
                     </div>
                 </div>
             </form>
@@ -228,83 +218,74 @@
 {% block datatables %}
 
 <script>
-    // Declaración de la variable global
     let fechasNoDisponibles = [];
     let diasNoDisponibles = [];
-    // Objeto para organizar las fechas
+    // Días ocupados, separados por año y por mes
     let fechasOrganizadas = {};
-    // Variables para almacenar la fecha actual, mes actual y año actual
+    // Fecha de hoy
     let fechaActual = new Date();
     let mesActual = fechaActual.getMonth();
     let añoActual = fechaActual.getFullYear();
     let diaActual = fechaActual.getDate();
-    console.log("Día actual:", diaActual);
 
+    // Guarda los días ocupados que envía el servidor
     function organizarFechas(fechasDelServidor) {
-        // Validar si fechasDelServidor no está vacío
         if (fechasDelServidor.length > 0) {
-            // Recorrer las fechas y organizarlas en el objeto
             fechasDelServidor.forEach(fechaStr => {
-                const fecha = new Date(fechaStr + "T00:00:00Z"); // Agrega la hora y define la zona horaria como UTC
+                const fecha = new Date(fechaStr + "T00:00:00Z"); // Con la hora en UTC para que no cambie el día
                 const año = fecha.getUTCFullYear();
-                const mes = fecha.getUTCMonth() + 1; // Sumar 1 porque los meses van de 0 a 11 en JavaScript
+                const mes = fecha.getUTCMonth() + 1; // En JavaScript los meses empiezan en 0
                 const dia = fecha.getUTCDate();
 
-                // Si el año no existe en el objeto, agregarlo con un objeto vacío como valor
+                // Crea el año y el mes si todavía no existen
                 if (!fechasOrganizadas[año]) {
                     fechasOrganizadas[año] = {};
                 }
 
-                // Si el mes no existe en el objeto del año, agregarlo con un array vacío como valor
                 if (!fechasOrganizadas[año][mes]) {
                     fechasOrganizadas[año][mes] = [];
                 }
 
-                // Agregar el día al array correspondiente
                 fechasOrganizadas[año][mes].push(dia);
             });
 
-            console.log(fechasOrganizadas);
         } else {
             console.log("La lista de fechas del servidor está vacía.");
         }
     }
 
-    // Función que devuelve el número de días en un mes para un año dado
+    // Cuántos días tiene un mes
     function cantidadDiasMes(month, year) {
         return new Date(year, month + 1, 0).getDate();
     }
 
-    // Función para generar y mostrar el calendario en el HTML
+    // Dibuja el calendario
     function generarCalendario(mes, año, fechas, diaActual) {
-        // console.log('Generando calendario para mes:', mes, 'y año:', año);
-        // console.log('Dias no disponibles generando el calendario:', fechas);
         
-        // Vacía el contenido del elemento HTML con la clase "calendario"
+        // Borra el calendario anterior
         $(".calendario").empty();
 
-        // Obtiene el primer día de la semana y el número total de días en el mes
+        // En qué día de la semana empieza el mes y cuántos días tiene
         let primerDia = new Date(año, mes, 1).getDay();
         let numDias = cantidadDiasMes(mes, año);
 
-        // Crea un elemento de fila para organizar los días del mes
+        // Primera semana
         let $fila = $("<div class='row'></div>");
         $(".calendario").append($fila);
 
-        // Añade espacios en blanco para los días previos al primer día del mes
+        // Espacios vacíos antes del día 1
         for (let i = 0; i < primerDia; i++) {
             let $espacioEnBlanco = $("<div class='col text-center mt-1'><h4 class='py-1'>&nbsp;</h4></div>");
             $fila.append($espacioEnBlanco);
         }
 
-        // Genera y muestra los días del mes
+        // Dibuja cada día
         for (let i = 1; i <= numDias; i++) {
             
             let $dia = $("<div class='col text-center mt-1'></div>");
 
-            // Verificar si fechas no está vacío
+            // Marca los días que ya no tienen turnos
             if (fechas && Object.keys(fechas).length > 0) {
-                console.log('😢')
                 let mess = mes + 1
                 if (Object.keys(fechas).includes(año.toString()) && fechas[año].hasOwnProperty(mess.toString())) {
                     let diasDelMes = fechas[año][mess];
@@ -314,14 +295,12 @@
                         $dia.append("<h4 class='border border-primary rounded py-1 clickable-day'>" + i + "</h4>");
                     }
                 } else {
-                    // console.log('El objeto fechas está vacío.');
                     $dia.append("<h4 class='border border-primary rounded py-1 clickable-day'>" + i + "</h4>");
                 }
             } else {
-                // console.log('El objeto fechas está vacío.');
                 $dia.append("<h4 class='border border-primary rounded py-1 clickable-day'>" + i + "</h4>");
             }
-            // Agrega clases para resaltar fines de semana, días pasados y el día actual
+            // Fines de semana
             if ((i + primerDia) % 7 === 1 || (i + primerDia) % 7 === 0) {
                 
                 
@@ -329,26 +308,27 @@
             }
             
             if (new Date(año, mes, i) < fechaActual) {
-                // Luego, en algún lugar del código donde desees quitar la clase 'dia-no-disponible', puedes hacer lo siguiente:
+                // Días que ya pasaron
                 $dia.find('.dia-no-disponible').addClass('diax')
                 $dia.find('.dia-no-disponible').removeClass('dia-no-disponible');
                 $dia.addClass("past-day");
             }
 
+            // Hoy
             if (i === fechaActual.getDate() && mes === fechaActual.getMonth() && año === fechaActual.getFullYear()) {
                 $dia.addClass("current-day");
             }
                 
             $fila.append($dia);
 
-            // Crea nuevas filas para organizar los días del calendario
+            // Empieza otra semana
             if ((i + primerDia) % 7 === 0 && i !== numDias) {
                 $fila = $("<div class='row'></div>");
                 $(".calendario").append($fila);
             }
         }
 
-        // Verifica si la última semana del mes es completa y, si no lo es, añade espacios en blanco
+        // Espacios vacíos después del último día
         let ultimaSemanaCompleta = (numDias + primerDia) % 7 === 0;
         if (!ultimaSemanaCompleta) {
             let diasRestantes = 7 - ((numDias + primerDia) % 7);
@@ -358,11 +338,11 @@
             }
         }
 
-        // Actualiza el elemento con el ID "mesAno" con el nombre del mes y el año
+        // Título con el mes y el año
         $("#mesAno").text(getNombreMes(mes) + " " + año);
     }
 
-    // Función que devuelve el nombre de un mes basándose en el índice del mes
+    // Nombre del mes
     function getNombreMes(mes) {
         let meses = [
             "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -371,30 +351,26 @@
         return meses[mes];
     }
 
-    // Genera y muestra el calendario para el mes y año actuales
+    // Muestra el mes actual
     generarCalendario(mesActual, añoActual, fechasOrganizadas, diaActual);
 
-    // Variable para almacenar el funcionario seleccionado
+    // Funcionario elegido
     let funcionarioSeleccionado;
 
-    // Maneja el cambio en la selección del funcionario
+    // Al elegir un funcionario busca sus fechas
     $("#funcionario").change(function() {
-        // Obtén el ID del funcionario seleccionado
         funcionarioSeleccionado = $(this).val();
-        // Elimina la clase seleccionada de cualquier otro díaobtenerHorariosFuncionario
+        // Quita la marca del día anterior
         $(".clickable-day").removeClass("dia-seleccionado");
         
         $("#seccionTurno").hide();
         $("#seccionInicial").show();
-        // Puedes imprimir el ID del funcionario seleccionado en la consola para verificar
-        //console.log("ID del funcionario seleccionado: " + funcionarioSeleccionado);
         
-        // Llama a la función para obtener las fechas disponibles del funcionario
         obtenerFechasFuncionario(funcionarioSeleccionado);
     });
     
+    // Pide las fechas que ya no tienen turnos
     function obtenerFechasFuncionario(idFuncionario) {
-        // Realizar solicitud al servidor Django
         fetch('/obtener_fechas_funcionario/', {
             method: 'POST',
             headers: {
@@ -405,54 +381,15 @@
         })
         .then(response => response.json())
         .then(data => {
-            // Manejar la respuesta del servidor (en este caso, imprimir las fechas en la consola)
-            // Manejar la respuesta del servidor
             if (data.success) {
-                // // Imprimir las fechas en la consola
-                // console.log('awrfergerwgwer', data.fechas)
-                // // Antes de almacenar las fechas, parsea cada fecha a un objeto Date
-                // fechasNoDisponibles = data.fechas.map(fechaStr => new Date(fechaStr));
-                // // Antes de almacenar las fechas, parsea cada fecha a un objeto Date y obtén el número del día
-                // diasNoDisponibles = data.fechas.map(fechaStr => {
-                //     const fecha = new Date(fechaStr + "T00:00:00Z"); // Agrega la hora y define la zona horaria como UTC
-                //     return fecha.getUTCDate();
-                // });
                 fechasOrganizadas = {};
                 organizarFechas(data.fechas);
                 
-                // console.log('Fechas dias recibidas:', diasNoDisponibles);
-                // console.log(typeof(fechasOrganizadas))
-                // console.log('año',Object.keys(fechasOrganizadas))
-                // console.log('tipo', parseInt(Object.keys(fechasOrganizadas)))
-                // console.log('meseeees', fechasOrganizadas[0] )
-                // let anio = 2023
-                // let m = mesActual + 1
-                // console.log('mesactualllllllllll', m)
-                // let d = 7
-                // if (Object.keys(fechasOrganizadas).includes(anio.toString()) && fechasOrganizadas[anio].hasOwnProperty(m.toString())) {
-                //     console.log(`El número ${m} está incluido en las claves del año ${anio} en fechasOrganizadas.`);
-                // } else {
-                //     console.log(`El número ${m} no está incluido en las claves del año ${anio} en fechasOrganizadas.`);
-                // }
 
-                // if (Object.keys(fechasOrganizadas).includes(anio.toString()) && fechasOrganizadas[anio].hasOwnProperty(m.toString())) {
-                //     let diasDelMes = fechasOrganizadas[anio][m];
                     
-                //     if (diasDelMes.includes(d)) {
-                //         console.log(`El número ${d} está incluido en el array de días del mes ${m} en el año ${anio} en fechasOrganizadas.`);
-                //     } else {
-                //         console.log(`El número ${d} no está incluido en el array de días del mes ${m} en el año ${anio} en fechasOrganizadas.`);
-                //     }
-                // } else {
-                //     console.log(`El año ${anio} o el mes ${m} no están presentes en las claves de fechasOrganizadas.`);
-                // }
 
-                // console.log('😎', typeof(añoActual))
                 
-                // console.log('fechaaaaaaaaaaaa', fechasOrganizadas)
-                // Llama a la función para generar el calendario con las fechas no disponibles
                 generarCalendario(mesActual, añoActual, fechasOrganizadas,diaActual);
-                console.log('Calendario generado exitosamente.');
             } else {
                 console.error('Error:', data.error_message);
             }
@@ -460,9 +397,8 @@
         .catch(error => console.error('Error:', error));
     }
 
+    // Pide los turnos libres de un día
     function obtenerHorariosFuncionario(idFuncionario,fecha) {
-        console.log(idFuncionario)
-        // Realizar solicitud al servidor Django
         fetch('/obtener_horarios_funcionario/', {
             method: 'POST',
             headers: {
@@ -474,14 +410,10 @@
         })
         .then(response => response.json())
         .then(data => {
-            // Manejar la respuesta del servidor (en este caso, imprimir los horarios en la consola)
-            console.log(data);
-            // Manejar la respuesta del servidor
             if (data.success) {
-                // Limpiar los botones actuales
                 limpiarBotonesTurno();
 
-                // Crear botones basados en los horarios obtenidos
+                // Un botón por cada turno libre
                 data.horarios.forEach(horario => {
                     crearBotonTurno(horario.inicio, horario.fin);
                 });
@@ -492,17 +424,16 @@
         .catch(error => console.error('Error:', error));
     }
 
-    // Función para limpiar los botones de turno existentes
+    // Borra los turnos anteriores
     function limpiarBotonesTurno() {
         const turnoContainer = document.querySelector('.turno');
-        turnoContainer.innerHTML = '';  // Limpiar contenido actual
+        turnoContainer.innerHTML = '';
     }
 
-    // Función para crear un botón de turno
+    // Crea el botón de un turno
     function crearBotonTurno(horaInicio, horaFin) {
         const turnoContainer = document.querySelector('.turno');
 
-        // Crear el botón y la columna
         const nuevaColumna = document.createElement('div');
         nuevaColumna.className = 'col-md-6 mt-2';
 
@@ -511,48 +442,41 @@
         nuevoBoton.className = 'btn btn-block time-btn btn-secondary';
         nuevoBoton.innerText = 'De ' + horaInicio + ' a ' + horaFin;
 
-        // Agregar el botón a la columna y la columna al contenedor
         nuevaColumna.appendChild(nuevoBoton);
         turnoContainer.appendChild(nuevaColumna);
     }
-    // Variable para almacenar la fecha seleccionada
+    // Fecha elegida
     let fechaFormateada;
 
-    // Maneja el clic en los elementos clickeables del día del calendario
+    // Al elegir un día busca sus turnos
     $(document).on("click", ".clickable-day", function () {
-        // Elimina la clase seleccionada de cualquier otro díaobtenerHorariosFuncionario
+        // Quita la marca del día anterior
         $(".clickable-day").removeClass("dia-seleccionado");
         let diaSeleccionado = $(this).text();
         let fechaSeleccionada = new Date(añoActual, mesActual, diaSeleccionado);
 
-        // Formatea la fecha en el formato yy-mm-dd
+        // Fecha como 26-12-30
         fechaFormateada = fechaSeleccionada.getFullYear().toString().substring(2) + '-' +
             ('0' + (fechaSeleccionada.getMonth() + 1)).slice(-2) + '-' +
             ('0' + fechaSeleccionada.getDate()).slice(-2);
        
-        console.log(fechaFormateada)
         $("#fecha").val(fechaFormateada);
-        // Llama a la función para obtener los horarios del funcionario
         obtenerHorariosFuncionario(funcionarioSeleccionado, fechaFormateada);
-        // Oculta la seccion inical despues de seleccionar un funcionario y muestra lo seccion de los turnos
+        // Muestra los turnos
         $("#seccionInicial").hide();
         $("#seccionTurno").show();
-        // Agrega la clase seleccionada al día actual
+        // Marca el día elegido
         $(this).addClass("dia-seleccionado");        
     });
 
-    // Maneja el clic en los botones de turno
+    // Al elegir un turno
     $(document).on("click", ".time-btn", function () {
-        // Obtén la hora de inicio y fin del turno seleccionado
+        // Separa la hora de inicio y la de fin
         let horaInicioFin = $(this).text().split(" a ");
         let horaInicio = horaInicioFin[0];
         let horaFin = horaInicioFin[1];
 
-        // Muestra la hora de inicio y fin por consola
-        console.log("Hora de inicio:", horaInicio);
-        console.log("Hora de fin:", horaFin);
-
-        // Actualiza el valor del input #horario con la información del horario seleccionado
+        // Guarda el turno en el formulario
         let horarioSeleccionado = horaInicio + " a " + horaFin;
         $("#horario").val(horarioSeleccionado);
         // Pinta de azul el turno elegido
@@ -560,7 +484,7 @@
         $(this).removeClass("btn-secondary").addClass("btn-primary");
     });
     
-    // Maneja el clic en el botón "anterior" para navegar al mes anterior
+    // Mes anterior
     $(".anterior").click(function (event) {
         event.preventDefault();
         mesActual--;
@@ -571,7 +495,7 @@
         generarCalendario(mesActual, añoActual,fechasOrganizadas,diaActual);
     });
 
-    // Maneja el clic en el botón "siguiente" para navegar al mes siguiente
+    // Mes siguiente
     $(".siguiente").click(function (event) {
         event.preventDefault();
         mesActual++;

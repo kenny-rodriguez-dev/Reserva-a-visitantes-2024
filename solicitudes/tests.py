@@ -1,7 +1,4 @@
-"""Pruebas del recorrido completo de una visita y de los permisos de cada rol.
-
-Uso: python manage.py test
-"""
+# Pruebas de una visita completa y de lo que puede hacer cada rol: python manage.py test
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -13,12 +10,14 @@ from solicitudes.management.commands.datos_demo import CLAVE_DEMO, dia_habil
 from solicitudes.models import Funcionario, Persona, ResgistroVisita, Solicitud, Visitante
 
 
+# Carga los datos de la demo antes de cada prueba
 @override_settings(MODO_DEMO=True)
 class PruebaBase(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command('datos_demo', verbosity=0)
 
+    # Inicia sesión con una cuenta de prueba
     def entrar(self, rol):
         self.client.logout()
         self.assertTrue(self.client.login(username=f'{rol}@reserva.test', password=CLAVE_DEMO))
@@ -37,7 +36,7 @@ class RecorridoDeUnaVisita(PruebaBase):
         self.client.post('/registroSolicitud/', datos)
         nueva = Solicitud.objects.get(motivo='CONSULTA DE NOTAS')
         self.assertEqual(nueva.estado_solicitud, 'pendiente')
-        self.assertEqual(self.client.get(f'/codigo_qr/{nueva.id}').status_code, 404)  # Aún no está aprobada
+        self.assertEqual(self.client.get(f'/codigo_qr/{nueva.id}').status_code, 404)  # Todavía no está aprobada
 
         self.entrar('funcionario')
         self.client.get(f'/aprobarSolicitud/{nueva.id}')
@@ -49,7 +48,7 @@ class RecorridoDeUnaVisita(PruebaBase):
         respuesta = self.client.post('/procesar_qr/', {'qr_code': nueva.codigo_qr}).json()
         self.assertTrue(respuesta['success'])
         self.assertTrue(ResgistroVisita.objects.filter(id_solicitud=nueva).exists())
-        # El mismo código no sirve dos veces
+        # El código no sirve dos veces
         self.assertFalse(self.client.post('/procesar_qr/', {'qr_code': nueva.codigo_qr}).json()['success'])
 
     def test_no_se_repite_un_turno_ocupado(self):
@@ -80,6 +79,7 @@ class RecorridoDeUnaVisita(PruebaBase):
         self.assertEqual(creada.estado_solicitud, 'aprobado')
 
 
+# Cada persona ve solo lo que le toca
 class Permisos(PruebaBase):
     def test_nadie_responde_la_solicitud_de_otro(self):
         ajena = Solicitud.objects.get(id_funcionario__id_persona__email='talento@reserva.test')
@@ -118,6 +118,7 @@ class Permisos(PruebaBase):
         self.assertEqual(self.client.get('/admin/').status_code, 302)
 
 
+# Datos de prueba
 class DatosDemo(PruebaBase):
     def test_solo_funciona_en_modo_demo(self):
         with override_settings(MODO_DEMO=False), self.assertRaises(CommandError):
@@ -137,6 +138,7 @@ class DatosDemo(PruebaBase):
         self.assertFalse(Persona.objects.filter(email='rosa@example.com').exists())
 
 
+# Si el correo falla, la visita queda aprobada igual
 class Correos(PruebaBase):
     @patch.dict('os.environ', {'EMAIL': 'prueba@example.com', 'PASSWORD_EMAIL': 'x'})
     @patch('solicitudes.funciones.smtplib.SMTP', side_effect=OSError('puerto bloqueado'))

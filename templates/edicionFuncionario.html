@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
+    <!-- Título -->
     <section class="content-header">
         <div class="container-fluid">
             <div class="row mb-2">
@@ -18,9 +18,9 @@
                     </ol>
                 </div>
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
-    <!-- Main content -->
+    <!-- Contenido -->
     <section class="content">
         <div class="container-fluid">
             <div class="card">
@@ -33,7 +33,6 @@
                                         <input type="text" name="funcionarioid" id="funcionarioid" class="form-control d-none" value="{{ funcionario.id }}" readonly required>
                                     </div>
                                 </div>
-                                <!-- Nombre y Apellido -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
@@ -48,7 +47,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                <!-- Email y Cédula -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
@@ -63,7 +61,6 @@
                                         </div>
                                     </div>
                                 </div>
-                                <!-- Teléfono y Imagen -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
@@ -84,7 +81,6 @@
                                         </div>
                                     </div>                       
                                 </div>
-                                <!-- Cargo -->
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
@@ -120,11 +116,9 @@
                                     <button type="submit" class="btn btn-primary">Actualizar</button>
                             </form>
                 </div>
-                <!-- /.card-body -->
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
-    <!-- /.content -->
 </div>
 {% endblock %}
 

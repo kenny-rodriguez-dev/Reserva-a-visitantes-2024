@@ -1,8 +1,5 @@
-"""Carga los datos inventados de la demo.
-
-Uso: python manage.py datos_demo
-Borra todo lo que haya en la base y lo vuelve a crear, por eso solo funciona con MODO_DEMO=True.
-"""
+# Carga los datos inventados de la demo: python manage.py datos_demo
+# Borra todo y lo crea otra vez, por eso solo funciona con MODO_DEMO=True
 from datetime import date, datetime, time, timedelta
 import secrets
 
@@ -16,7 +13,7 @@ from solicitudes.models import (
     Cargo, Funcionario, Horario, Persona, ResgistroVisita, Solicitud, TipoUsuario, Usuario, Visitante,
 )
 
-# Contraseña de todas las cuentas de prueba. Es pública a propósito: también está en el README
+# Contraseña de las cuentas de prueba. También está en el README
 CLAVE_DEMO = 'Demo2026!'
 
 # correo, nombres, apellidos, ciudad, cargo, horas de atención
@@ -46,8 +43,8 @@ SOLICITUDES = [
 ]
 
 
+# Suma o resta días a la fecha de hoy, sin contar sábados ni domingos
 def dia_habil(dias):
-    """Devuelve la fecha que está a esa cantidad de días hábiles de hoy."""
     fecha, paso = date.today(), 1 if dias > 0 else -1
     while dias:
         fecha += timedelta(days=paso)
@@ -59,30 +56,30 @@ def dia_habil(dias):
 class Command(BaseCommand):
     help = 'Borra los datos y carga los de la demo (necesita MODO_DEMO=True)'
 
-    @transaction.atomic  # Si algo falla, la base queda como estaba
+    @transaction.atomic  # Si algo falla no se cambia nada
     def handle(self, *args, **options):
         if not settings.MODO_DEMO:
             raise CommandError('Este comando borra todos los datos. Solo funciona con MODO_DEMO=True.')
 
-        # 1. Borrar todo lo anterior, incluidas las cuentas que crearon quienes probaron la demo
+        # Borra todo, también las cuentas que crearon otras personas
         cuentas = [f[0] for f in FUNCIONARIOS] + [v[0] for v in VISITANTES] + ['admin@reserva.test']
         for modelo in (ResgistroVisita, Solicitud, Usuario, Funcionario, Visitante, Persona, Horario, Cargo, TipoUsuario):
             modelo.objects.all().delete()
         User.objects.exclude(username__in=cuentas).delete()
 
-        # 2. Roles
+        # Roles
         self.tipos = {}
         for nombre in ('FUNCIONARIO', 'GUARDIA', 'VISITANTE'):
             self.tipos[nombre] = TipoUsuario.objects.create(nombre=nombre)
             Group.objects.get_or_create(name=nombre)
         self.numero = 0
 
-        # 3. Horarios de una hora
+        # Horarios de una hora
         horarios = {
             h: Horario.objects.create(HorarioInicio=time(h), HorarioFin=time(h + 1)) for h in (8, 9, 10, 11, 14, 15)
         }
 
-        # 4. Funcionarios y guardia
+        # Funcionarios y guardia
         funcionarios = []
         for correo, nombres, apellidos, ciudad, cargo, horas in FUNCIONARIOS:
             rol = 'GUARDIA' if cargo == 'GUARDIA' else 'FUNCIONARIO'
@@ -91,13 +88,13 @@ class Command(BaseCommand):
             funcionario.horario.set([horarios[h] for h in horas])
             funcionarios.append(funcionario)
 
-        # 5. Visitantes
+        # Visitantes
         visitantes = [
             Visitante.objects.create(id_persona=self.crear_cuenta(correo, nombres, apellidos, ciudad, 'VISITANTE'))
             for correo, nombres, apellidos, ciudad in VISITANTES
         ]
 
-        # 6. Solicitudes en todos los estados, con fechas cercanas a hoy
+        # Solicitudes de todos los estados, con fechas cerca de hoy
         for visitante, funcionario, motivo, dias, hora, estado in SOLICITUDES:
             fecha = dia_habil(dias)
             solicitud = Solicitud.objects.create(
@@ -115,13 +112,13 @@ class Command(BaseCommand):
                 entrada = timezone.make_aware(datetime.combine(fecha, time(hora - 1, 52)))
                 ResgistroVisita.objects.create(id_solicitud=solicitud, fecha_ingreso=entrada)
 
-        # 7. Administrador: usa los paneles de la aplicación, pero no entra a /admin/ de Django
+        # Administrador. No puede entrar a /admin/ de Django
         self.crear_usuario('admin@reserva.test', 'ADMINISTRADOR', 'DEMO', es_admin=True)
         if options['verbosity']:
             self.stdout.write('Datos de la demo listos.')
 
+    # Crea la cuenta para iniciar sesión, o la deja como nueva si ya existía
     def crear_usuario(self, correo, nombres, apellidos, es_admin=False):
-        """Crea la cuenta con la que se inicia sesión, o deja como nueva la que ya existía."""
         usuario, _ = User.objects.update_or_create(username=correo, defaults={
             'email': correo, 'first_name': nombres, 'last_name': apellidos,
             'is_active': True, 'is_staff': False, 'is_superuser': es_admin,
@@ -131,13 +128,13 @@ class Command(BaseCommand):
             usuario.save()
         return usuario
 
+    # Crea la persona, su cuenta y su rol
     def crear_cuenta(self, correo, nombres, apellidos, ciudad, rol):
-        """Crea la persona, su usuario y su rol."""
         self.numero += 1
         persona = Persona.objects.create(
             nombres=nombres, apellidos=apellidos, email=correo, ciudad=ciudad,
-            cedula=f'99{self.numero:08}',      # No existe la provincia 99: no es la cédula de nadie
-            telefono=f'00{self.numero:08}',    # Tampoco es un teléfono real
+            cedula=f'99{self.numero:08}',      # La provincia 99 no existe, así que no es de nadie
+            telefono=f'00{self.numero:08}',    # Tampoco es real
         )
         Usuario.objects.create(id_persona=persona, id_tipousuario=self.tipos[rol], username=correo)
         self.crear_usuario(correo, nombres, apellidos).groups.set([Group.objects.get(name=rol)])

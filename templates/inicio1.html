@@ -6,7 +6,7 @@
 {% endblock %}
 {% block content %}
 <div class="content-wrapper">
-    <!-- Content Header (Page header) -->
+    <!-- Título -->
     <section class="content-header">
         <div class="container-fluid">
             <div class="row mb-2">
@@ -20,19 +20,16 @@
                     </ol>
                 </div>
             </div>
-        </div><!-- /.container-fluid -->
+        </div>
     </section>
 
     <section class="content">
         <div class="container-fluid">
             <div class="row">
-                <!-- left column -->
+                <!-- Formulario -->
                 <div class="col-md-6">
-                  <!-- general form elements -->
                   <div class="card card-primary">
                     
-                    <!-- /.card-header -->
-                    <!-- form start -->
                     <form>
                         <div class="card-body">
                             <div class="form-group">
@@ -44,7 +41,7 @@
                                             {% if f.id_persona.avatar_url %}
                                                 <img src="{{ f.id_persona.avatar_url }}" alt="Avatar" style="width: 30px; height: 30px; border-radius: 50%;">
                                             {% else %}
-                                                <!-- Puedes mostrar un avatar predeterminado si no hay URL de avatar disponible -->
+                                                <!-- Foto por defecto -->
                                                 <img src="{% static 'img/user2-160x160.jpg' %}" alt="Avatar" style="width: 30px; height: 30px; border-radius: 50%;">
                                             {% endif %}
                                             {{ f.id_persona.nombres|title }} {{ f.id_persona.apellidos|title }}
@@ -56,96 +53,6 @@
                             
 
                             
-                            <!-- <div class="container">
-                                <div class="input-group mb-2">
-                                    <div class="input-group-prepend">
-                                        <span class="btn input-group-text"><i class="fas fa-chevron-left"></i></span>
-                                    </div>
-                                    <h3 class="form-control text-center font-weight-bold" placeholder="Username">Octubre 2023</h3>
-                                    <div class="input-group-append">
-                                        <button class="btn input-group-text"><i class="fas fa-chevron-right"></i></button>
-                                    </div>
-                                </div>
-                            
-                                <div class="row ">
-                                    <div class="col d-flex justify-content-center"><h6>LUN</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>MAR</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>MIE</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>JUE</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>VIE</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>SAB</h6></div>
-                                    <div class="col d-flex justify-content-center"><h6>DOM</h6></div>
-                                </div>
-                                 
-                                 <div class="row">
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">25</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">26</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">27</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">28</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">29</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">30</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">1</h3></div>
-                                </div>
-                            
-                                
-                                <div class="row">
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">2</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">3</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">4</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">5</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">6</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">7</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">8</h3></div>
-                                </div>
-                            
-                                
-                                <div class="row">
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">9</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">10</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">11</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">12</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">13</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">14</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">15</h3></div>
-                                </div>
-
-                            
-                                
-                                <div class="row">
-                                    <div class="col text-center mt-1"><h4 class="border border-primary rounded py-1"><span>16</span></h4></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">17</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">18</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">19</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">20</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">21</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">22</h3></div>
-                                </div>
-                            
-                                
-                                <div class="row">
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">23</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">24</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">25</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">26</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">27</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">28</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">29</h3></div>
-                                </div>
-                            
-                                
-                                <div class="row">
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">30</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">31</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">1</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">2</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">3</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">4</h3></div>
-                                    <div class="col text-center mt-1"><h3 class="border border-primary rounded py-1">5</h3></div>
-                                </div>
-
-                                
-                            
-                            </div> -->
                             
                             <div class="container">
                                 <div class="input-group mb-2">
@@ -169,24 +76,18 @@
                                     
                                 </div>
                             
-                                <!-- Filas para los días del mes -->
+                                <!-- Semanas del mes -->
                                 <div class="row" id="daysContainer1">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                                 <div class="row" id="daysContainer2">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                                 <div class="row" id="daysContainer3">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                                 <div class="row" id="daysContainer4">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                                 <div class="row" id="daysContainer5">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                                 <div class="row" id="daysContainer6">
-                                    <!-- Aquí se generan dinámicamente los días con JavaScript -->
                                 </div>
                             
                             </div>
@@ -198,15 +99,11 @@
                             </div>
 
                         </div>
-                      <!-- /.card-body -->
                     </form>
                   </div>
-                  <!-- /.card -->
                 </div>
-                <!--/.col (left) -->
-                <!-- right column -->
+                <!-- Turnos -->
                 <div class="col-md-6">
-                  <!-- Form Element sizes -->
                   <div class="card card-success">
                     <div class="card-header">
                       <h3 class="card-title">Different Height</h3>
@@ -218,14 +115,10 @@
                       <br>
                       <input class="form-control form-control-sm" type="text" placeholder=".form-control-sm">
                     </div>
-                    <!-- /.card-body -->
                   </div>
-                  <!-- /.card -->
       
                   
-                  <!-- /.card -->
                 </div>
-                <!--/.col (right) -->
               </div>
         </div>
     </section>
@@ -235,7 +128,7 @@
 {% block datatables %}
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Obtén el contenedor de días para cada semana
+        // Una fila por semana
         var daysContainers = [
             document.getElementById('daysContainer1'),
             document.getElementById('daysContainer2'),
@@ -245,22 +138,21 @@
             document.getElementById('daysContainer6')
         ];
 
-        // Llamada a la función para llenar los días para cada semana
+        // Llena cada semana
         for (var i = 0; i < daysContainers.length; i++) {
-            var startDay = i * 7 + 1; // Calcula el primer día de la semana
-            var endDay = startDay + 6; // Calcula el último día de la semana
+            var startDay = i * 7 + 1;
+            var endDay = startDay + 6;
             fillDays(daysContainers[i], startDay, endDay);
         }
     });
 
     function fillDays(container, startDay, endDay) {
-        // Limpia el contenido actual del contenedor
         container.innerHTML = '';
 
-        // Agrega celdas vacías para alinear los días con los nombres de los días de la semana
+        // Espacios vacíos antes del día 1
         var emptyCells = startDay % 7 - 1;
         if (emptyCells < 0) {
-            emptyCells = 6; // Si startDay es domingo, necesitamos 6 celdas vacías
+            emptyCells = 6;
         }
 
         for (var i = 0; i < emptyCells; i++) {
@@ -269,23 +161,18 @@
             container.appendChild(emptyCell);
         }
 
-        // Itera para agregar los días al contenedor
+        // Agrega los días
         for (var day = startDay; day <= endDay; day++) {
-            // Crea un elemento de día
             var dayElement = document.createElement('div');
             dayElement.classList.add('col', 'text-center', 'mt-1');
 
-            // Crea el elemento h3 dentro del div
             var h3Element = document.createElement('h3');
             h3Element.classList.add('border', 'border-primary', 'rounded', 'py-1');
 
-            // Establece el texto del día como el número del día del mes
             h3Element.textContent = day;
 
-            // Agrega el elemento h3 al div
             dayElement.appendChild(h3Element);
 
-            // Agrega el día al contenedor
             container.appendChild(dayElement);
         }
     }
